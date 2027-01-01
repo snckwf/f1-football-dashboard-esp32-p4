@@ -1,0 +1,66 @@
+name: Build sketch
+
+on:
+  push:
+    branches: [main]
+    paths: ["sport_p4/**", ".github/workflows/build.yml"]
+  pull_request:
+    paths: ["sport_p4/**", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ARDUINO_CLI_VERSION: "1.6.1"
+  # Stay on 3.3.x: ESP32_Display_Panel 1.0.4 does not build with core 4.0.
+  ESP32_CORE: "3.3.12"
+  # Display_Panel 1.0.4 needs ESP32_IO_Expander 1.x and esp-lib-utils 0.2.x.
+  LIBRARIES: >-
+    ESP32_Display_Panel@1.0.4
+    ESP32_IO_Expander@1.1.1
+    esp-lib-utils@0.2.3
+    lvgl@9.6.1
+    ArduinoJson@7.4.3
+  # Same board options as the connection guide
+  FQBN: "esp32:esp32:esp32p4:ChipVariant=prev3,PSRAM=enabled,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,USBMode=hwcdc"
+  ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+  ARDUINO_NETWORK_CONNECTION_TIMEOUT: "600s"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: ${{ env.ARDUINO_CLI_VERSION }}
+
+      - name: Cache the core and the libraries
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-${{ runner.os }}-${{ hashFiles('.github/workflows/build.yml') }}
+
+      - name: Install the esp32 core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install "esp32:esp32@$ESP32_CORE"
+
+      - name: Install the libraries
+        run: |
+          arduino-cli lib update-index
+          arduino-cli lib install $LIBRARIES
+          arduino-cli core list
+          arduino-cli lib list
+
+      - name: Compile
+        run: arduino-cli compile --fqbn "$FQBN" sport_p4
