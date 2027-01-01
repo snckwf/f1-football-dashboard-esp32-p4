@@ -309,6 +309,12 @@ static void fmtPunti(float p, char *out, size_t n)
     else                    snprintf(out, n, "%.1f", p);
 }
 
+/* note next to the year when the new season has no data yet */
+static const char *notaStagione(bool precedente)
+{
+    return precedente ? " (previous season)" : "";
+}
+
 static void aggiornaPiloti(bool forza)
 {
     if (!dataLock(30)) return;
@@ -320,7 +326,8 @@ static void aggiornaPiloti(bool forza)
     const F1Dati &d = *s_D;
     char buf[96];
     if (d.nPiloti == 0) snprintf(buf, sizeof(buf), "Drivers' standings: waiting for data...");
-    else snprintf(buf, sizeof(buf), "Drivers' standings %s  -  after %u races", d.stagione, d.round);
+    else snprintf(buf, sizeof(buf), "Drivers' standings %s%s  -  after %u races",
+                  d.stagione, notaStagione(d.pilotiPrec), d.round);
     uiSetText(s_pilotiTitolo, buf);
 
     const uint8_t perCol = d.nPiloti > 2 * 11 ? CLASS_RIGHE : 11;
@@ -397,7 +404,8 @@ static void aggiornaTeam(bool forza)
     const F1Dati &d = *s_D;
     char buf[96];
     if (d.nTeam == 0) snprintf(buf, sizeof(buf), "Constructors' standings: waiting for data...");
-    else snprintf(buf, sizeof(buf), "Constructors' standings %s  -  after %u races", d.stagione, d.round);
+    else snprintf(buf, sizeof(buf), "Constructors' standings %s%s  -  after %u races",
+                  d.stagioneTeam, notaStagione(d.teamPrec), d.roundTeam);
     uiSetText(s_teamTitolo, buf);
 
     const float max = d.nTeam > 0 && d.team[0].punti > 0 ? d.team[0].punti : 1.0f;
@@ -472,7 +480,7 @@ static void aggiornaRis(bool forza)
     } else {
         char data[16] = "";
         if (strlen(d.garaData) >= 10) snprintf(data, sizeof(data), "%.2s/%.2s/%.4s", d.garaData + 8, d.garaData + 5, d.garaData);
-        snprintf(buf, sizeof(buf), "%s  -  %s", d.garaNome, data);
+        snprintf(buf, sizeof(buf), "%s %s%s  -  %s", d.garaNome, d.garaStagione, notaStagione(d.garaPrec), data);
     }
     uiSetText(s_risTitolo, buf);
 

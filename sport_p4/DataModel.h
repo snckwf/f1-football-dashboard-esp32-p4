@@ -146,16 +146,24 @@ struct F1Sessione {
     time_t inizio;            /* UTC */
 };
 
+/* Each block has its own season: when the new one has no races yet, the
+ * standings and the last race stay on the previous season (xxxPrec = true). */
 struct F1Dati {
-    char          stagione[6];
+    char          stagione[6];      /* drivers' standings                   */
     uint8_t       round;
+    bool          pilotiPrec;
     uint8_t       nPiloti;
     F1PilotaClass piloti[26];
+    char          stagioneTeam[6];
+    uint8_t       roundTeam;
+    bool          teamPrec;
     uint8_t       nTeam;
     F1TeamClass   team[12];
 
     char          garaNome[48];
     char          garaData[12];
+    char          garaStagione[6];
+    bool          garaPrec;
     uint8_t       nRis;
     F1Risultato   ris[26];
 
