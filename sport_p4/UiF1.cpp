@@ -5,6 +5,7 @@
  *  no LVGL object is recreated while running.
  * ========================================================================== */
 #include "Ui.h"
+#include "Lingue.h"
 #include "BoardLvgl.h"
 #include "esp_heap_caps.h"
 #include <Preferences.h>
@@ -51,40 +52,40 @@ static F1Dati *s_D = nullptr;
 static void creaLive(lv_obj_t *pg)
 {
     lv_obj_t *card = uiCard(pg, UI_PAD, UI_PAD, UI_INNER_W, 70);
-    s_liveTitolo = uiCol(card, 0, 0, 640, &lv_font_montserrat_22, C_TEXT, LV_TEXT_ALIGN_LEFT);
-    s_liveSotto  = uiCol(card, 0, 30, 640, &lv_font_montserrat_16, C_MUTED, LV_TEXT_ALIGN_LEFT);
+    s_liveTitolo = uiCol(card, 0, 0, 610, &uiFont22, C_TEXT, LV_TEXT_ALIGN_LEFT);
+    s_liveSotto  = uiCol(card, 0, 30, 610, &uiFont16, C_MUTED, LV_TEXT_ALIGN_LEFT);
 
-    s_chipGiro = uiCol(card, 650, 4, 120, &lv_font_montserrat_22, C_TEXT, LV_TEXT_ALIGN_RIGHT);
+    s_chipGiro = uiCol(card, 620, 4, 150, &uiFont22, C_TEXT, LV_TEXT_ALIGN_RIGHT);
 
     s_chipPista = uiBox(card, 780, 2, 100, 48, C_GREEN);
-    s_lblPista = uiLabel(s_chipPista, "GREEN", &lv_font_montserrat_18, C_DARK);
+    s_lblPista = uiLabel(s_chipPista, trad(TX_P_VERDE), &uiFont18, C_DARK);
     lv_obj_center(s_lblPista);
 
     s_chipStato = uiBox(card, 888, 2, 102, 48, C_CARD2);
-    s_lblStato = uiLabel(s_chipStato, "--", &lv_font_montserrat_16, C_TEXT);
+    s_lblStato = uiLabel(s_chipStato, "--", &uiFont16, C_TEXT);
     lv_obj_center(s_lblStato);
 
     for (uint8_t col = 0; col < 2; ++col) {
         const lv_coord_t x0 = UI_PAD + col * 512;
-        s_intest[col][0] = uiCol(pg, x0 + 236, LIVE_GRIGLIA_Y - 6, 114, &lv_font_montserrat_12, C_MUTED, LV_TEXT_ALIGN_RIGHT);
-        s_intest[col][1] = uiCol(pg, x0 + 352, LIVE_GRIGLIA_Y - 6, 94,  &lv_font_montserrat_12, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+        s_intest[col][0] = uiCol(pg, x0 + 236, LIVE_GRIGLIA_Y - 6, 114, &uiFont12, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+        s_intest[col][1] = uiCol(pg, x0 + 352, LIVE_GRIGLIA_Y - 6, 94,  &uiFont12, C_MUTED, LV_TEXT_ALIGN_RIGHT);
         for (uint8_t r = 0; r < LIVE_RIGHE; ++r) {
             RigaLive &R = s_live[col * LIVE_RIGHE + r];
             const lv_coord_t y = LIVE_GRIGLIA_Y + 10 + r * LIVE_RIGA_H;
-            R.pos     = uiCol(pg, x0,       y, 30,  &lv_font_montserrat_18, C_TEXT,  LV_TEXT_ALIGN_RIGHT);
+            R.pos     = uiCol(pg, x0,       y, 30,  &uiFont18, C_TEXT,  LV_TEXT_ALIGN_RIGHT);
             R.bar     = uiBox(pg, x0 + 36,  y + 1, 5, 20, C_MUTED);
-            R.tla     = uiCol(pg, x0 + 46,  y, 52,  &lv_font_montserrat_18, C_TEXT,  LV_TEXT_ALIGN_LEFT);
-            R.nome    = uiCol(pg, x0 + 100, y + 3, 70,  &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_LEFT);
-            R.gomma   = uiCol(pg, x0 + 172, y + 2, 40,  &lv_font_montserrat_16, C_MUTED, LV_TEXT_ALIGN_LEFT);
-            R.freccia = uiCol(pg, x0 + 214, y + 2, 20,  &lv_font_montserrat_16, C_GREEN, LV_TEXT_ALIGN_CENTER);
-            R.v1      = uiCol(pg, x0 + 236, y + 1, 114, &lv_font_montserrat_16, C_TEXT,  LV_TEXT_ALIGN_RIGHT);
-            R.v2      = uiCol(pg, x0 + 352, y + 1, 94,  &lv_font_montserrat_16, C_MUTED, LV_TEXT_ALIGN_RIGHT);
-            R.tag     = uiCol(pg, x0 + 450, y + 2, 46,  &lv_font_montserrat_14, C_YELLOW, LV_TEXT_ALIGN_CENTER);
+            R.tla     = uiCol(pg, x0 + 46,  y, 52,  &uiFont18, C_TEXT,  LV_TEXT_ALIGN_LEFT);
+            R.nome    = uiCol(pg, x0 + 100, y + 3, 70,  &uiFont14, C_MUTED, LV_TEXT_ALIGN_LEFT);
+            R.gomma   = uiCol(pg, x0 + 172, y + 2, 40,  &uiFont16, C_MUTED, LV_TEXT_ALIGN_LEFT);
+            R.freccia = uiCol(pg, x0 + 214, y + 2, 20,  &uiFont16, C_GREEN, LV_TEXT_ALIGN_CENTER);
+            R.v1      = uiCol(pg, x0 + 236, y + 1, 114, &uiFont16, C_TEXT,  LV_TEXT_ALIGN_RIGHT);
+            R.v2      = uiCol(pg, x0 + 352, y + 1, 94,  &uiFont16, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+            R.tag     = uiCol(pg, x0 + 450, y + 2, 46,  &uiFont14, C_YELLOW, LV_TEXT_ALIGN_CENTER);
             lv_obj_add_flag(R.bar, LV_OBJ_FLAG_HIDDEN);
         }
     }
 
-    s_liveVuoto = uiCol(pg, UI_PAD + 40, LIVE_GRIGLIA_Y + 30, UI_INNER_W - 80, &lv_font_montserrat_22, C_MUTED, LV_TEXT_ALIGN_CENTER);
+    s_liveVuoto = uiCol(pg, UI_PAD + 40, LIVE_GRIGLIA_Y + 30, UI_INNER_W - 80, &uiFont22, C_MUTED, LV_TEXT_ALIGN_CENTER);
     lv_label_set_long_mode(s_liveVuoto, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_add_flag(s_liveVuoto, LV_OBJ_FLAG_HIDDEN);
 }
@@ -93,12 +94,12 @@ static void testoPista(uint8_t s, const char **txt, lv_color_t *bg, lv_color_t *
 {
     *fg = C_DARK;
     switch (s) {
-        case 2: *txt = "YELLOW"; *bg = C_GOLD;  break;
+        case 2: *txt = trad(TX_P_GIALLA); *bg = C_GOLD;  break;
         case 4: *txt = "SC";     *bg = C_GOLD;  break;
-        case 5: *txt = "RED";    *bg = C_F1RED; *fg = C_TEXT; break;
+        case 5: *txt = trad(TX_P_ROSSA);    *bg = C_F1RED; *fg = C_TEXT; break;
         case 6: *txt = "VSC";    *bg = C_GOLD;  break;
-        case 7: *txt = "VSC END"; *bg = C_YELLOW; break;
-        case 1: *txt = "GREEN";  *bg = C_GREEN; break;
+        case 7: *txt = trad(TX_P_FINE_VSC); *bg = C_YELLOW; break;
+        case 1: *txt = trad(TX_P_VERDE);  *bg = C_GREEN; break;
         default: *txt = "--";    *bg = C_CARD2; *fg = C_MUTED; break;
     }
 }
@@ -107,11 +108,11 @@ static void testoStato(const char *st, bool connesso, const char **txt, lv_color
 {
     if (!connesso)                              { *txt = "OFFLINE"; *bg = C_CARD2; return; }
     if (strcmp(st, "Started") == 0)             { *txt = "LIVE";    *bg = C_F1RED; return; }
-    if (strcmp(st, "Aborted") == 0)             { *txt = "STOPPED"; *bg = C_F1RED; return; }
+    if (strcmp(st, "Aborted") == 0)             { *txt = trad(TX_L_SOSPESA); *bg = C_F1RED; return; }
     if (strcmp(st, "Finished") == 0 ||
         strcmp(st, "Finalised") == 0 ||
-        strcmp(st, "Ends") == 0)                { *txt = "FINISHED"; *bg = C_CARD2; return; }
-    if (strcmp(st, "Inactive") == 0)            { *txt = "WAITING"; *bg = C_CARD2; return; }
+        strcmp(st, "Ends") == 0)                { *txt = trad(TX_L_FINITA); *bg = C_CARD2; return; }
+    if (strcmp(st, "Inactive") == 0)            { *txt = trad(TX_L_ATTESA); *bg = C_CARD2; return; }
     *txt = "--"; *bg = C_CARD2;
 }
 
@@ -124,7 +125,7 @@ static bool prossimaSessione(const F1Dati &d, char *out, size_t n)
             char g[16], h[8];
             fmtGiorno(d.sessioni[i].inizio, g, sizeof(g));
             fmtOra(d.sessioni[i].inizio, h, sizeof(h));
-            snprintf(out, n, "Next: %s - %s %s %s", d.prossimoNome, d.sessioni[i].nome, g, h);
+            snprintf(out, n, trad(TX_PROSSIMA), d.prossimoNome, tradSessione(d.sessioni[i].nome), g, h);
             return true;
         }
     }
@@ -151,10 +152,10 @@ static void aggiornaLive(bool forza)
 
     const F1Live &L = *s_L;
     const bool gara = strcmp(L.tipo, "Race") == 0;
-    char buf[128];
+    char buf[224];
 
     /* ---- heading ---- */
-    if (L.meeting[0]) snprintf(buf, sizeof(buf), "%s  -  %s", L.meeting, L.sessione);
+    if (L.meeting[0]) snprintf(buf, sizeof(buf), "%s  -  %s", L.meeting, tradSessione(L.sessione));
     else              snprintf(buf, sizeof(buf), "Live timing F1");
     uiSetText(s_liveTitolo, buf);
 
@@ -163,7 +164,7 @@ static void aggiornaLive(bool forza)
     else if (prossimaSessione(*s_D, buf, sizeof(buf))) uiSetText(s_liveSotto, buf);
     else uiSetText(s_liveSotto, L.messaggio[0] ? L.messaggio : "");
 
-    if (gara && L.giriTot > 0) snprintf(buf, sizeof(buf), "LAP %u/%u", L.giro, L.giriTot);
+    if (gara && L.giriTot > 0) snprintf(buf, sizeof(buf), trad(TX_GIRO_DI), L.giro, L.giriTot);
     else buf[0] = 0;
     uiSetText(s_chipGiro, buf);
 
@@ -178,23 +179,24 @@ static void aggiornaLive(bool forza)
     lv_obj_set_style_bg_color(s_chipStato, bg, 0);
 
     for (uint8_t c = 0; c < 2; ++c) {
-        uiSetText(s_intest[c][0], L.n == 0 ? "" : (gara ? "GAP" : "BEST LAP"));
-        uiSetText(s_intest[c][1], L.n == 0 ? "" : (gara ? "INTERVAL" : "DELTA"));
+        uiSetText(s_intest[c][0], L.n == 0 ? "" : (gara ? trad(TX_DISTACCO) : trad(TX_MIGLIOR_GIRO)));
+        uiSetText(s_intest[c][1], L.n == 0 ? "" : (gara ? trad(TX_INTERVALLO) : trad(TX_DIFF)));
     }
 
     /* ---- no data: calendar of the next GP ---- */
     if (L.n == 0) {
-        String s = "No data from the live timing.\n\n";
+        String s = trad(TX_NO_LIVE);
+        s += "\n\n";
         if (s_D->prossimoNome[0]) {
             s += s_D->prossimoNome;
             s += "  -  ";
             s += s_D->prossimoLuogo;
             s += "\n";
             for (uint8_t i = 0; i < s_D->nSessioni; ++i) {
-                char g[16], h[8], r[64];
+                char g[16], h[8], r[96];
                 fmtGiorno(s_D->sessioni[i].inizio, g, sizeof(g));
                 fmtOra(s_D->sessioni[i].inizio, h, sizeof(h));
-                snprintf(r, sizeof(r), "\n%s   %s  %s", s_D->sessioni[i].nome, g, h);
+                snprintf(r, sizeof(r), "\n%s   %s  %s", tradSessione(s_D->sessioni[i].nome), g, h);
                 s += r;
             }
         }
@@ -242,7 +244,7 @@ static void aggiornaLive(bool forza)
         }
 
         if (gara) {
-            if (p.pos == 1) snprintf(buf, sizeof(buf), "%u laps", p.giri);
+            if (p.pos == 1) snprintf(buf, sizeof(buf), trad(TX_N_GIRI), p.giri);
             else            snprintf(buf, sizeof(buf), "%s", p.gap);
             uiSetText(R.v1, buf);
             uiSetText(R.v2, p.pos == 1 ? "" : p.intervallo);
@@ -256,7 +258,7 @@ static void aggiornaLive(bool forza)
             uiSetText(R.v2, buf);
         }
 
-        if (p.ritirato)   { uiSetText(R.tag, "RET");  uiSetColor(R.tag, C_RED); }
+        if (p.ritirato)   { uiSetText(R.tag, trad(TX_RIT));  uiSetColor(R.tag, C_RED); }
         else if (p.fermo) { uiSetText(R.tag, "STOP"); uiSetColor(R.tag, C_RED); }
         else if (p.inPit) { uiSetText(R.tag, "PIT");  uiSetColor(R.tag, C_YELLOW); }
         else if (gara && p.pit > 0) {
@@ -285,19 +287,19 @@ static uint32_t   s_pilotiVer = 0xFFFFFFFF;
 
 static void creaPiloti(lv_obj_t *pg)
 {
-    s_pilotiTitolo = uiCol(pg, UI_PAD + 4, 6, UI_INNER_W, &lv_font_montserrat_20, C_TEXT, LV_TEXT_ALIGN_LEFT);
+    s_pilotiTitolo = uiCol(pg, UI_PAD + 4, 6, UI_INNER_W, &uiFont20, C_TEXT, LV_TEXT_ALIGN_LEFT);
     for (uint8_t col = 0; col < 2; ++col) {
         const lv_coord_t x0 = UI_PAD + col * 512;
         for (uint8_t r = 0; r < CLASS_RIGHE; ++r) {
             RigaPilota &R = s_piloti[col * CLASS_RIGHE + r];
             const lv_coord_t y = 38 + r * 32;
-            R.pos   = uiCol(pg, x0,       y, 32,  &lv_font_montserrat_20, C_TEXT,   LV_TEXT_ALIGN_RIGHT);
+            R.pos   = uiCol(pg, x0,       y, 32,  &uiFont20, C_TEXT,   LV_TEXT_ALIGN_RIGHT);
             R.bar   = uiBox(pg, x0 + 38,  y + 1, 5, 22, C_MUTED);
-            R.cod   = uiCol(pg, x0 + 48,  y, 56,  &lv_font_montserrat_20, C_TEXT,   LV_TEXT_ALIGN_LEFT);
-            R.nome  = uiCol(pg, x0 + 106, y + 2, 140, &lv_font_montserrat_16, C_TEXT, LV_TEXT_ALIGN_LEFT);
-            R.team  = uiCol(pg, x0 + 248, y + 4, 128, &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_LEFT);
-            R.punti = uiCol(pg, x0 + 378, y, 70,  &lv_font_montserrat_20, C_ORANGE, LV_TEXT_ALIGN_RIGHT);
-            R.vitt  = uiCol(pg, x0 + 452, y + 4, 42,  &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+            R.cod   = uiCol(pg, x0 + 48,  y, 56,  &uiFont20, C_TEXT,   LV_TEXT_ALIGN_LEFT);
+            R.nome  = uiCol(pg, x0 + 106, y + 2, 140, &uiFont16, C_TEXT, LV_TEXT_ALIGN_LEFT);
+            R.team  = uiCol(pg, x0 + 248, y + 4, 128, &uiFont14, C_MUTED, LV_TEXT_ALIGN_LEFT);
+            R.punti = uiCol(pg, x0 + 378, y, 70,  &uiFont20, C_ORANGE, LV_TEXT_ALIGN_RIGHT);
+            R.vitt  = uiCol(pg, x0 + 452, y + 4, 42,  &uiFont14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
             lv_obj_add_flag(R.bar, LV_OBJ_FLAG_HIDDEN);
         }
     }
@@ -312,7 +314,7 @@ static void fmtPunti(float p, char *out, size_t n)
 /* note next to the year when the new season has no data yet */
 static const char *notaStagione(bool precedente)
 {
-    return precedente ? " (previous season)" : "";
+    return precedente ? trad(TX_STAG_PREC) : "";
 }
 
 static void aggiornaPiloti(bool forza)
@@ -324,9 +326,9 @@ static void aggiornaPiloti(bool forza)
     dataUnlock();
 
     const F1Dati &d = *s_D;
-    char buf[96];
-    if (d.nPiloti == 0) snprintf(buf, sizeof(buf), "Drivers' standings: waiting for data...");
-    else snprintf(buf, sizeof(buf), "Drivers' standings %s%s  -  after %u races",
+    char buf[160];
+    if (d.nPiloti == 0) snprintf(buf, sizeof(buf), trad(TX_CP_ATTESA));
+    else snprintf(buf, sizeof(buf), trad(TX_CP_TITOLO),
                   d.stagione, notaStagione(d.pilotiPrec), d.round);
     uiSetText(s_pilotiTitolo, buf);
 
@@ -351,7 +353,7 @@ static void aggiornaPiloti(bool forza)
             uiSetText(R.team, p.team);
             fmtPunti(p.punti, buf, sizeof(buf));
             uiSetText(R.punti, buf);
-            if (p.vittorie > 0) snprintf(buf, sizeof(buf), "%uW", p.vittorie);
+            if (p.vittorie > 0) snprintf(buf, sizeof(buf), trad(TX_SIGLA_VITT), p.vittorie);
             else buf[0] = 0;
             uiSetText(R.vitt, buf);
         }
@@ -370,14 +372,14 @@ static uint32_t  s_teamVer = 0xFFFFFFFF;
 
 static void creaTeam(lv_obj_t *pg)
 {
-    s_teamTitolo = uiCol(pg, UI_PAD + 4, 6, UI_INNER_W, &lv_font_montserrat_20, C_TEXT, LV_TEXT_ALIGN_LEFT);
+    s_teamTitolo = uiCol(pg, UI_PAD + 4, 6, UI_INNER_W, &uiFont20, C_TEXT, LV_TEXT_ALIGN_LEFT);
     for (uint8_t r = 0; r < 12; ++r) {
         RigaTeam &R = s_team[r];
         const lv_coord_t y = 40 + r * 34;
         const lv_coord_t x0 = UI_PAD;
-        R.pos  = uiCol(pg, x0, y, 34, &lv_font_montserrat_20, C_TEXT, LV_TEXT_ALIGN_RIGHT);
+        R.pos  = uiCol(pg, x0, y, 34, &uiFont20, C_TEXT, LV_TEXT_ALIGN_RIGHT);
         R.bar  = uiBox(pg, x0 + 42, y + 1, 6, 24, C_MUTED);
-        R.nome = uiCol(pg, x0 + 58, y, 250, &lv_font_montserrat_20, C_TEXT, LV_TEXT_ALIGN_LEFT);
+        R.nome = uiCol(pg, x0 + 58, y, 250, &uiFont20, C_TEXT, LV_TEXT_ALIGN_LEFT);
         R.barra = lv_bar_create(pg);
         lv_obj_set_pos(R.barra, x0 + 316, y + 6);
         lv_obj_set_size(R.barra, 480, 14);
@@ -386,8 +388,8 @@ static void creaTeam(lv_obj_t *pg)
         lv_obj_set_style_bg_opa(R.barra, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_radius(R.barra, 4, LV_PART_MAIN);
         lv_obj_set_style_radius(R.barra, 4, LV_PART_INDICATOR);
-        R.punti = uiCol(pg, x0 + 806, y, 100, &lv_font_montserrat_22, C_ORANGE, LV_TEXT_ALIGN_RIGHT);
-        R.vitt  = uiCol(pg, x0 + 912, y + 4, 90, &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+        R.punti = uiCol(pg, x0 + 806, y, 100, &uiFont22, C_ORANGE, LV_TEXT_ALIGN_RIGHT);
+        R.vitt  = uiCol(pg, x0 + 912, y + 4, 90, &uiFont14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
         lv_obj_add_flag(R.bar, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(R.barra, LV_OBJ_FLAG_HIDDEN);
     }
@@ -402,9 +404,9 @@ static void aggiornaTeam(bool forza)
     dataUnlock();
 
     const F1Dati &d = *s_D;
-    char buf[96];
-    if (d.nTeam == 0) snprintf(buf, sizeof(buf), "Constructors' standings: waiting for data...");
-    else snprintf(buf, sizeof(buf), "Constructors' standings %s%s  -  after %u races",
+    char buf[160];
+    if (d.nTeam == 0) snprintf(buf, sizeof(buf), trad(TX_CC_ATTESA));
+    else snprintf(buf, sizeof(buf), trad(TX_CC_TITOLO),
                   d.stagioneTeam, notaStagione(d.teamPrec), d.roundTeam);
     uiSetText(s_teamTitolo, buf);
 
@@ -428,7 +430,7 @@ static void aggiornaTeam(bool forza)
         lv_bar_set_value(R.barra, (int32_t)(t.punti * 1000.0f / max), LV_ANIM_OFF);
         fmtPunti(t.punti, buf, sizeof(buf));
         uiSetText(R.punti, buf);
-        if (t.vittorie > 0) snprintf(buf, sizeof(buf), "%u wins", t.vittorie);
+        if (t.vittorie > 0) snprintf(buf, sizeof(buf), trad(TX_N_VITT), t.vittorie);
         else buf[0] = 0;
         uiSetText(R.vitt, buf);
     }
@@ -446,20 +448,20 @@ static uint32_t  s_risVer = 0xFFFFFFFF;
 
 static void creaRis(lv_obj_t *pg)
 {
-    s_risTitolo = uiCol(pg, UI_PAD + 4, 6, UI_INNER_W, &lv_font_montserrat_20, C_TEXT, LV_TEXT_ALIGN_LEFT);
+    s_risTitolo = uiCol(pg, UI_PAD + 4, 6, UI_INNER_W, &uiFont20, C_TEXT, LV_TEXT_ALIGN_LEFT);
     for (uint8_t col = 0; col < 2; ++col) {
         const lv_coord_t x0 = UI_PAD + col * 512;
         for (uint8_t r = 0; r < CLASS_RIGHE; ++r) {
             RigaRis &R = s_ris[col * CLASS_RIGHE + r];
             const lv_coord_t y = 38 + r * 32;
-            R.pos     = uiCol(pg, x0,       y, 30,  &lv_font_montserrat_20, C_TEXT,   LV_TEXT_ALIGN_RIGHT);
+            R.pos     = uiCol(pg, x0,       y, 30,  &uiFont20, C_TEXT,   LV_TEXT_ALIGN_RIGHT);
             R.bar     = uiBox(pg, x0 + 36,  y + 1, 5, 22, C_MUTED);
-            R.cod     = uiCol(pg, x0 + 46,  y, 54,  &lv_font_montserrat_20, C_TEXT,   LV_TEXT_ALIGN_LEFT);
-            R.nome    = uiCol(pg, x0 + 102, y + 3, 116, &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_LEFT);
-            R.tempo   = uiCol(pg, x0 + 220, y + 2, 122, &lv_font_montserrat_16, C_TEXT, LV_TEXT_ALIGN_RIGHT);
-            R.griglia = uiCol(pg, x0 + 346, y + 4, 58,  &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
-            R.punti   = uiCol(pg, x0 + 406, y + 2, 46,  &lv_font_montserrat_16, C_ORANGE, LV_TEXT_ALIGN_RIGHT);
-            R.gv      = uiCol(pg, x0 + 456, y + 4, 38,  &lv_font_montserrat_14, C_PURPLE, LV_TEXT_ALIGN_CENTER);
+            R.cod     = uiCol(pg, x0 + 46,  y, 54,  &uiFont20, C_TEXT,   LV_TEXT_ALIGN_LEFT);
+            R.nome    = uiCol(pg, x0 + 102, y + 3, 116, &uiFont14, C_MUTED, LV_TEXT_ALIGN_LEFT);
+            R.tempo   = uiCol(pg, x0 + 220, y + 2, 122, &uiFont16, C_TEXT, LV_TEXT_ALIGN_RIGHT);
+            R.griglia = uiCol(pg, x0 + 346, y + 4, 58,  &uiFont14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+            R.punti   = uiCol(pg, x0 + 406, y + 2, 46,  &uiFont16, C_ORANGE, LV_TEXT_ALIGN_RIGHT);
+            R.gv      = uiCol(pg, x0 + 456, y + 4, 38,  &uiFont14, C_PURPLE, LV_TEXT_ALIGN_CENTER);
             lv_obj_add_flag(R.bar, LV_OBJ_FLAG_HIDDEN);
         }
     }
@@ -474,9 +476,9 @@ static void aggiornaRis(bool forza)
     dataUnlock();
 
     const F1Dati &d = *s_D;
-    char buf[96];
+    char buf[160];
     if (d.nRis == 0) {
-        snprintf(buf, sizeof(buf), "Last race: waiting for data...");
+        snprintf(buf, sizeof(buf), trad(TX_UG_ATTESA));
     } else {
         char data[16] = "";
         if (strlen(d.garaData) >= 10) snprintf(data, sizeof(data), "%.2s/%.2s/%.4s", d.garaData + 8, d.garaData + 5, d.garaData);
@@ -503,14 +505,14 @@ static void aggiornaRis(bool forza)
             uiSetText(R.cod, x.codice);
             uiSetText(R.nome, x.cognome);
             uiSetText(R.tempo, x.tempo);
-            uiSetColor(R.tempo, (x.tempo[0] == 'R' || x.tempo[0] == 'D') ? C_RED : C_TEXT);
-            if (x.griglia > 0) snprintf(buf, sizeof(buf), "from %u", x.griglia);
+            uiSetColor(R.tempo, x.fuori ? C_RED : C_TEXT);
+            if (x.griglia > 0) snprintf(buf, sizeof(buf), trad(TX_DA_GRIGLIA), x.griglia);
             else               snprintf(buf, sizeof(buf), "pit");
             uiSetText(R.griglia, buf);
             if (x.punti > 0) { char p[12]; fmtPunti(x.punti, p, sizeof(p)); snprintf(buf, sizeof(buf), "+%s", p); }
             else buf[0] = 0;
             uiSetText(R.punti, buf);
-            uiSetText(R.gv, x.giroVeloce ? "FL" : "");
+            uiSetText(R.gv, x.giroVeloce ? trad(TX_GIRO_VELOCE) : "");
         }
     }
 }
@@ -560,7 +562,7 @@ static uint32_t   s_mapLiveVer = 0xFFFFFFFF;
 static PuntoAuto  s_auto[24];
 static uint8_t    s_nAuto = 0;
 static bool       s_sessioneAttiva = false, s_gara = false;
-static char       s_sessione[80] = "";
+static char       s_sessione[96] = "";
 static int32_t    s_minX = 0, s_maxX = 0, s_minY = 0, s_maxY = 0;
 
 /* drivers hidden on the map: one bit per race number (0..127), in NVS.
@@ -623,7 +625,7 @@ static lv_obj_t *bottoncino(lv_obj_t *parent, lv_coord_t x, lv_coord_t w, const 
     lv_obj_set_style_radius(b, 4, 0);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(b, 6);
-    lv_obj_t *l = uiLabel(b, txt, &lv_font_montserrat_12, C_TEXT);
+    lv_obj_t *l = uiLabel(b, txt, &uiFont12, C_TEXT);
     lv_obj_center(l);
     lv_obj_add_event_cb(b, tuttiCb, LV_EVENT_CLICKED, (void *)(uintptr_t)(nessuno ? 1 : 0));
     return b;
@@ -693,26 +695,26 @@ static void creaMappa(lv_obj_t *pg)
         lv_obj_set_style_border_width(d, 2, 0);
         lv_obj_add_flag(d, LV_OBJ_FLAG_HIDDEN);
         s_dot[i] = d;
-        lv_obj_t *l = uiLabel(s_mappa, "", &lv_font_montserrat_12, C_TEXT);
+        lv_obj_t *l = uiLabel(s_mappa, "", &uiFont12, C_TEXT);
         lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
         s_dotLbl[i] = l;
     }
 
-    s_mappaInfo = uiCol(s_mappa, 12, 8, MAPPA_W - 24, &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_LEFT);
+    s_mappaInfo = uiCol(s_mappa, 12, 8, MAPPA_W - 24, &uiFont14, C_MUTED, LV_TEXT_ALIGN_LEFT);
 
     caricaNascosti();
     lv_obj_t *el = uiCard(pg, ELENCO_X, MAPPA_Y, ELENCO_W, MAPPA_H);
-    s_elTit = uiCol(el, 0, 3, 120, &lv_font_montserrat_12, C_MUTED, LV_TEXT_ALIGN_LEFT);
-    bottoncino(el, ELENCO_W - 16 - 152, 64, "ALL", false);
-    bottoncino(el, ELENCO_W - 16 - 82, 82, "NONE", true);
+    s_elTit = uiCol(el, 0, 3, 120, &uiFont12, C_MUTED, LV_TEXT_ALIGN_LEFT);
+    bottoncino(el, ELENCO_W - 16 - 152, 64, trad(TX_M_TUTTI), false);
+    bottoncino(el, ELENCO_W - 16 - 82, 82, trad(TX_M_NESSUNO), true);
     for (uint8_t r = 0; r < ELENCO_RIGHE; ++r) {
         RigaElenco &R = s_el[r];
         const lv_coord_t y = 28 + r * 18;
-        R.pos   = uiCol(el, 0,   y, 24, &lv_font_montserrat_14, C_TEXT,  LV_TEXT_ALIGN_RIGHT);
+        R.pos   = uiCol(el, 0,   y, 24, &uiFont14, C_TEXT,  LV_TEXT_ALIGN_RIGHT);
         R.bar   = uiBox(el, 30,  y + 2, 4, 14, C_MUTED);
-        R.tla   = uiCol(el, 40,  y, 50, &lv_font_montserrat_14, C_TEXT,  LV_TEXT_ALIGN_LEFT);
-        R.gomma = uiCol(el, 92,  y, 40, &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_LEFT);
-        R.gap   = uiCol(el, 132, y, ELENCO_W - 16 - 132, &lv_font_montserrat_14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
+        R.tla   = uiCol(el, 40,  y, 50, &uiFont14, C_TEXT,  LV_TEXT_ALIGN_LEFT);
+        R.gomma = uiCol(el, 92,  y, 40, &uiFont14, C_MUTED, LV_TEXT_ALIGN_LEFT);
+        R.gap   = uiCol(el, 132, y, ELENCO_W - 16 - 132, &uiFont14, C_MUTED, LV_TEXT_ALIGN_RIGHT);
         lv_obj_add_flag(R.bar, LV_OBJ_FLAG_HIDDEN);
         /* transparent area over the row: tap = show/hide on the map */
         R.tocco = lv_obj_create(el);
@@ -761,7 +763,7 @@ static void aggiornaMappa(bool forza)
             if (s_gara) snprintf(a.gap, sizeof(a.gap), "%s", p.pos == 1 ? "LEADER" : p.intervallo);
             else        snprintf(a.gap, sizeof(a.gap), "%s", p.migliore);
         }
-        if (L.meeting[0]) snprintf(s_sessione, sizeof(s_sessione), "%s - %s", L.meeting, L.sessione);
+        if (L.meeting[0]) snprintf(s_sessione, sizeof(s_sessione), "%s - %s", L.meeting, tradSessione(L.sessione));
         else s_sessione[0] = 0;
         s_mapLiveVer = L.versione;
         nuoviDati = true;
@@ -845,15 +847,15 @@ static void aggiornaMappa(bool forza)
     }
     if (s_nAuto > 0) { lv_obj_move_foreground(s_dot[0]); lv_obj_move_foreground(s_dotLbl[0]); }
 
-    char buf[128];
-    if (!s_tCompleta)             snprintf(buf, sizeof(buf), "%s", "Circuit outline on its way (MultiViewer)...");
-    else if (!s_sessioneAttiva)   snprintf(buf, sizeof(buf), "%s%sNo session in progress", s_sessione, s_sessione[0] ? "   -   " : "");
-    else if (visibili == 0)       snprintf(buf, sizeof(buf), "%s   -   positions from the next crossing of the line", s_sessione);
-    else                          snprintf(buf, sizeof(buf), "%s   -   estimated positions", s_sessione);
+    char buf[224];
+    if (!s_tCompleta)             snprintf(buf, sizeof(buf), "%s", trad(TX_M_SAGOMA));
+    else if (!s_sessioneAttiva)   snprintf(buf, sizeof(buf), "%s%s%s", s_sessione, s_sessione[0] ? "   -   " : "", trad(TX_M_NO_SESSIONE));
+    else if (visibili == 0)       snprintf(buf, sizeof(buf), "%s   -   %s", s_sessione, trad(TX_M_ATTESA_POS));
+    else                          snprintf(buf, sizeof(buf), "%s   -   %s", s_sessione, trad(TX_M_STIMATE));
     uiSetText(s_mappaInfo, buf);
 
     if (!nuoviDati && !forza) return;
-    uiSetText(s_elTit, "TAP TO SELECT");
+    uiSetText(s_elTit, trad(TX_M_TOCCA));
     for (uint8_t r = 0; r < ELENCO_RIGHE; ++r) {
         RigaElenco &R = s_el[r];
         if (r >= s_nAuto) {
@@ -921,24 +923,24 @@ void uiF1Stato(char *out, size_t n)
 {
     bool live = false;
     bool connesso = false;
-    char sess[80] = "";
+    char sess[96] = "";
     char prossima[128] = "";
     uint8_t giro = 0, tot = 0;
     if (dataLock(20)) {
         live = strcmp(g_f1live->stato, "Started") == 0;
         connesso = g_f1live->connesso;
-        snprintf(sess, sizeof(sess), "%s - %s", g_f1live->meeting, g_f1live->sessione);
+        snprintf(sess, sizeof(sess), "%s - %s", g_f1live->meeting, tradSessione(g_f1live->sessione));
         giro = g_f1live->giro;
         tot = g_f1live->giriTot;
         prossimaSessione(*g_f1, prossima, sizeof(prossima));
         dataUnlock();
     }
     if (live) {
-        if (tot > 0) snprintf(out, n, "LIVE:  %s   lap %u/%u", sess, giro, tot);
-        else         snprintf(out, n, "LIVE:  %s", sess);
+        if (tot > 0) snprintf(out, n, trad(TX_B_LIVE_GIRO), sess, giro, tot);
+        else         snprintf(out, n, trad(TX_B_LIVE), sess);
     } else if (prossima[0]) {
-        snprintf(out, n, "%s%s", prossima, connesso ? "   (live timing connected)" : "");
+        snprintf(out, n, "%s%s", prossima, connesso ? trad(TX_B_COLLEGATO) : "");
     } else {
-        snprintf(out, n, "Formula 1  -  Jolpica data and F1 live timing");
+        snprintf(out, n, trad(TX_B_F1));
     }
 }

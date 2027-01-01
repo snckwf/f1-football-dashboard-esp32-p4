@@ -15,8 +15,8 @@
 struct Partita {
     char     id[16];
     time_t   inizio;          /* UTC                                       */
-    char     casa[28];
-    char     ospite[28];
+    char     casa[44];
+    char     ospite[44];
     int8_t   golCasa;         /* -1 = not available                         */
     int8_t   golOspite;
     int8_t   rigCasa;         /* penalties, -1 if there are none            */
@@ -29,7 +29,7 @@ struct Partita {
     uint8_t  rossiCasa;       /* red cards (from the scoreboard "details")  */
     uint8_t  rossiOspite;
     char     ultimoRosso[40]; /* "A. Rossi 67'"                                */
-    char     marcatore[40];   /* last goal: "L. Retegui 23'"                   */
+    char     marcatore[56];   /* last goal: "L. Retegui 23'"                   */
 };
 
 struct Competizione {
@@ -72,8 +72,8 @@ struct DettaglioPartita {
     char     errore[32];
     uint32_t versione;
     uint32_t aggMs;
-    char     casa[28];
-    char     ospite[28];
+    char     casa[44];
+    char     ospite[44];
     int8_t   golCasa, golOspite;
     char     stato;
     char     minuto[12];
@@ -84,7 +84,7 @@ struct DettaglioPartita {
     uint8_t  nEv;
     EventoPartita ev[DET_MAX_EVENTI];
     uint8_t  nStat;
-    char     statNome[DET_MAX_STAT][22];
+    char     statNome[DET_MAX_STAT][44];
     char     statCasa[DET_MAX_STAT][8];
     char     statOsp[DET_MAX_STAT][8];
     char     moduloCasa[10];
@@ -96,7 +96,8 @@ struct DettaglioPartita {
 
 struct RigaClassifica {
     uint8_t pos;
-    char    squadra[28];
+    char    squadra[44];
+    char    zona;            /* C Champions, E Europa, K Conference, R relegation, P play-off, 0 */
     uint8_t g, v, n, p;
     int16_t dr;
     int16_t pt;
@@ -104,6 +105,7 @@ struct RigaClassifica {
 
 struct Classifica {
     uint8_t        n;
+    bool           zone;          /* the zones come from ESPN */
     RigaClassifica r[24];
     uint32_t       versione;
     bool           ok;
@@ -136,9 +138,10 @@ struct F1Risultato {
     uint32_t colore;
     uint8_t  griglia;
     uint8_t  giri;
-    char     tempo[20];       /* "1:38:02.339", "+0.196", "+1 Lap", "Retired" */
+    char     tempo[40];       /* "1:38:02.339", "+0.196", "+1 Lap", "Retired" */
     float    punti;
     bool     giroVeloce;
+    bool     fuori;           /* retired, disqualified, not started */
 };
 
 struct F1Sessione {
@@ -243,7 +246,7 @@ struct F1Live {
 
 /* =========================== INSTANCES =================================== */
 extern Competizione *g_comp;          /* [CALCIO_COMP_COUNT] in PSRAM */
-extern Classifica    g_classSerieA;
+extern Classifica    g_classCampionato;
 extern F1Dati       *g_f1;
 extern F1Live       *g_f1live;
 extern Tracciato    *g_trk;
@@ -273,11 +276,12 @@ void   asciiFold(const char *in, char *out, size_t n);
 time_t parseIsoUtc(const char *iso);
 /* "08:00:00" or "-04:00:00" -> seconds */
 long   parseOffset(const char *s);
-/* Display name of national teams and clubs (input: the ESPN name already in ASCII) */
-const char *nomeItaliano(const char *eng);
-/* "Sat 10/10" in Italian time */
+/* Display name of national teams (in the current language) and clubs
+ * (input: the ESPN name already in ASCII) */
+const char *nomeSquadra(const char *eng);
+/* "Sat 10/10" in local time */
 void   fmtGiorno(time_t t, char *out, size_t n);
-/* "20:45" in Italian time */
+/* "20:45" in local time */
 void   fmtOra(time_t t, char *out, size_t n);
 /* key of the local day YYYYMMDD */
 uint32_t chiaveGiorno(time_t t);

@@ -15,6 +15,7 @@
 #include <lvgl.h>
 #include "AppConfig.h"
 #include "DataModel.h"
+#include "Font.h"
 
 /* ---- geometry ------------------------------------------------------------- */
 #define UI_W            1024

@@ -24,6 +24,7 @@
 #include "AppConfig.h"
 #include "Clients.h"
 #include "DataModel.h"
+#include "Lingue.h"
 #include "Notify.h"
 #include "esp_heap_caps.h"
 #include "esp_random.h"
@@ -466,16 +467,16 @@ static void applicaStato(F1Live &L, JsonObject o, bool snapshot)
     if (!snapshot && strcmp(nuovo, L.stato) != 0) {
         if (strcmp(nuovo, "Started") == 0) {
             notifySchermata(0, 0), notifica(NOT_F1, strcmp(L.tipo, "Race") == 0 ? SND_F1_PARTENZA : SND_F1_PASSAGGIO,
-                     "F1  %s - %s: green light!", L.meeting, L.sessione);
+                     trad(TX_F1_VIA), L.meeting, tradSessione(L.sessione));
         } else if (strcmp(nuovo, "Finished") == 0) {
             if (strcmp(L.tipo, "Race") == 0 && L.n > 0 && L.p[0].pos == 1) {
-                notifySchermata(0, 0), notifica(NOT_F1, SND_BLOCK_FOUND, "F1  Chequered flag: %s wins (%s)",
+                notifySchermata(0, 0), notifica(NOT_F1, SND_BLOCK_FOUND, trad(TX_F1_SCACCHI),
                          L.p[0].cognome[0] ? L.p[0].cognome : L.p[0].tla, L.p[0].team);
             } else {
-                notifySchermata(0, 0), notifica(NOT_F1, SND_COUNT, "F1  End of %s", L.sessione);
+                notifySchermata(0, 0), notifica(NOT_F1, SND_COUNT, trad(TX_F1_FINE), tradSessione(L.sessione));
             }
         } else if (strcmp(nuovo, "Aborted") == 0) {
-            notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, "F1  Session suspended - RED FLAG");
+            notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, trad(TX_F1_SOSPESA));
         }
     }
     snprintf(L.stato, sizeof(L.stato), "%s", nuovo);
@@ -487,11 +488,11 @@ static void applicaPista(F1Live &L, JsonObject o, bool snapshot)
     const uint8_t nuovo = (uint8_t)atoi(o["Status"] | "1");
     if (!snapshot && nuovo != L.pista) {
         switch (nuovo) {
-            case 4: notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, "F1  SAFETY CAR on track - lap %u", L.giro); break;
-            case 5: notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, "F1  RED FLAG - lap %u", L.giro); break;
-            case 6: notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, "F1  VIRTUAL SAFETY CAR - lap %u", L.giro); break;
+            case 4: notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, trad(TX_F1_SC), L.giro); break;
+            case 5: notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, trad(TX_F1_ROSSA), L.giro); break;
+            case 6: notifySchermata(0, 0), notifica(NOT_F1, SND_TEMP_ALARM, trad(TX_F1_VSC), L.giro); break;
             case 1:
-                if (L.pista >= 4) notifySchermata(0, 0), notifica(NOT_OK, SND_F1_PASSAGGIO, "F1  Green flag, racing resumes");
+                if (L.pista >= 4) notifySchermata(0, 0), notifica(NOT_OK, SND_F1_PASSAGGIO, trad(TX_F1_VERDE));
                 break;
             default: break;
         }
@@ -583,7 +584,7 @@ static void applicaTiming(F1Live &L, JsonObject o, bool snapshot)
     bool nuovoLeader = false;
     if (L.n > 0 && L.p[0].pos == 1) {
         if (!snapshot && gara && L.giro >= 2 && s_leader[0] != 0 && strcmp(s_leader, L.p[0].num) != 0) {
-            notifySchermata(0, 0), notifica(NOT_F1, SND_F1_PASSAGGIO, "F1  New leader: %s %s - lap %u/%u",
+            notifySchermata(0, 0), notifica(NOT_F1, SND_F1_PASSAGGIO, trad(TX_F1_LEADER),
                      L.p[0].tla, L.p[0].cognome, L.giro, L.giriTot);
             nuovoLeader = true;
         }
@@ -600,7 +601,7 @@ static void applicaTiming(F1Live &L, JsonObject o, bool snapshot)
             (s_ultimoPodioMs == 0 || millis() - s_ultimoPodioMs >= 30000)) {
             const bool secondo = strcmp(s_podio[0], L.p[1].num) != 0;
             const F1LivePilota &chi = secondo ? L.p[1] : L.p[2];
-            notifySchermata(0, 0), notifica(NOT_F1, SND_F1_PASSAGGIO, "F1  %s %s up to P%u - lap %u/%u   (podium: %s %s %s)",
+            notifySchermata(0, 0), notifica(NOT_F1, SND_F1_PASSAGGIO, trad(TX_F1_PODIO),
                      chi.tla, chi.cognome, secondo ? 2 : 3, L.giro, L.giriTot,
                      L.p[0].tla, L.p[1].tla, L.p[2].tla);
             s_ultimoPodioMs = millis() | 1;

@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "BoardLvgl.h"
+#include "Lingue.h"
 #include "Notify.h"
 #include "Settings.h"
 #include "Ui.h"
@@ -30,7 +31,7 @@ static uint8_t g_subF1 = 0;
 static lv_obj_t *g_lblTouch = nullptr;
 #endif
 
-static const char *const SUB_F1[UI_F1_PAGINE] = { "LIVE", "MAP", "DRIVERS", "CONSTRUCTORS", "LAST RACE" };
+static const Testo SUB_F1[UI_F1_PAGINE] = { TX_TAB_LIVE, TX_TAB_MAPPA, TX_TAB_PILOTI, TX_TAB_TEAM, TX_TAB_GARA };
 
 /* ---------------------------------------------------------------------------
  *  Shared helpers
@@ -145,7 +146,7 @@ static void aggiornaSchede()
             if (visibile) {
                 lv_obj_set_pos(b, UI_SUB_X0 + i * UI_SUB_F1_STEP, UI_TAB_Y);
                 lv_obj_set_size(b, UI_SUB_F1_W, UI_TAB_H);
-                lv_label_set_text(g_subLbl[i], SUB_F1[i]);
+                lv_label_set_text(g_subLbl[i], trad(SUB_F1[i]));
             }
         } else {
             visibile = i < g_nTab;
@@ -153,7 +154,7 @@ static void aggiornaSchede()
             if (visibile) {
                 lv_obj_set_pos(b, UI_SUB_X0 + i * UI_SUB_CAL_STEP, UI_TAB_Y);
                 lv_obj_set_size(b, UI_SUB_CAL_W, UI_TAB_H);
-                lv_label_set_text(g_subLbl[i], CALCIO_TAB[g_tabComp[i]]);
+                lv_label_set_text(g_subLbl[i], compTab(g_tabComp[i]));
             }
         }
         if (!visibile) { lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN); continue; }
@@ -218,7 +219,9 @@ static void aggiornaIndicatoriLive()
     for (uint8_t c = 0; c < CALCIO_COMP_COUNT; ++c) if (live[c]) calLive = true;
 
     uiSetText(g_lblF1, f1Live ? "F1 " LV_SYMBOL_PLAY : "F1");
-    uiSetText(g_lblCal, calLive ? "FOOTBALL " LV_SYMBOL_PLAY : "FOOTBALL");
+    char cal[40];
+    snprintf(cal, sizeof(cal), "%s%s", trad(TX_CALCIO), calLive ? " " LV_SYMBOL_PLAY : "");
+    uiSetText(g_lblCal, cal);
     if (g_modo != 0) lv_obj_set_style_border_color(g_btnF1, f1Live ? C_RED : C_BORDER, 0);
     if (g_modo != 1) lv_obj_set_style_border_color(g_btnCal, calLive ? C_RED : C_BORDER, 0);
 
@@ -248,7 +251,7 @@ static void aggiornaHeader()
 
 static void aggiornaBanner()
 {
-    char testo[128];
+    char testo[256];
     NotificaTipo tipo = NOT_INFO;
     if (notificaCorrente(testo, sizeof(testo), &tipo)) {
         lv_color_t sf = C_BLUE;
@@ -261,7 +264,7 @@ static void aggiornaBanner()
         uiSetText(g_lblBanner, testo);
         lv_obj_set_style_bg_color(g_banner, sf, 0);
         uiSetColor(g_lblBanner, tipo == NOT_F1 ? C_TEXT : C_DARK);
-        lv_obj_set_style_text_font(g_lblBanner, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_font(g_lblBanner, &uiFont20, 0);
         return;
     }
     if (g_modo == 0) uiF1Stato(testo, sizeof(testo));
@@ -269,7 +272,7 @@ static void aggiornaBanner()
     uiSetText(g_lblBanner, testo);
     lv_obj_set_style_bg_color(g_banner, C_CARD, 0);
     uiSetColor(g_lblBanner, C_MUTED);
-    lv_obj_set_style_text_font(g_lblBanner, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_font(g_lblBanner, &uiFont16, 0);
 }
 
 /* goes to a screen: modo 0 = F1 (sub = tab), 1 = football (sub = competition) */
@@ -353,14 +356,13 @@ static void audioEventCb(lv_event_t *e)
     (void)e;
     notifySetSuoni(!notifySuoni());
     aggiornaIconaAudio();
-    notifica(NOT_INFO, SND_COUNT, notifySuoni() ? "Alert sounds ON"
-                                                : "Alert sounds OFF (on-screen alerts only)");
+    notifica(NOT_INFO, SND_COUNT, "%s", trad(notifySuoni() ? TX_SUONI_ON : TX_SUONI_OFF));
 }
 
 static void demoEventCb(lv_event_t *e)
 {
     (void)e;
-    notifica(NOT_INFO, SND_COUNT, "Sound test: F1 start, pass-by, kick-off whistle, goal, half time, full time");
+    notifica(NOT_INFO, SND_COUNT, "%s", trad(TX_PROVA_SUONI));
     notifyDemoSuoni();
 }
 
@@ -402,6 +404,7 @@ static lv_obj_t *bottone(lv_obj_t *parent, lv_coord_t x, lv_coord_t w, const cha
 
 void uiCreate()
 {
+    fontBegin();
     g_screen = lv_screen_active();
     lv_obj_set_style_bg_color(g_screen, C_BG, 0);
     lv_obj_set_style_bg_opa(g_screen, LV_OPA_COVER, 0);
@@ -411,32 +414,34 @@ void uiCreate()
     /* ---- header ---- */
     lv_obj_t *hdr = fascia(0, UI_HEADER_H, C_CARD);
     /* tap on the title: test all the sounds */
-    lv_obj_t *tit = uiLabel(hdr, "SPORT  " LV_SYMBOL_PLAY "  F1 + FOOTBALL", &lv_font_montserrat_20, C_TEXT);
+    char titolo[64];
+    snprintf(titolo, sizeof(titolo), "SPORT  " LV_SYMBOL_PLAY "  F1 + %s", trad(TX_CALCIO));
+    lv_obj_t *tit = uiLabel(hdr, titolo, &uiFont20, C_TEXT);
     lv_obj_align(tit, LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_add_flag(tit, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(tit, 12);
     lv_obj_add_event_cb(tit, demoEventCb, LV_EVENT_CLICKED, nullptr);
 
-    g_lblOra = uiLabel(hdr, "--:--:--", &lv_font_montserrat_24, C_ORANGE);
+    g_lblOra = uiLabel(hdr, "--:--:--", &uiFont24, C_ORANGE);
     lv_obj_align(g_lblOra, LV_ALIGN_CENTER, 0, 0);
 
     /* tap on the speaker: alert sounds on/off */
-    g_lblAudio = uiLabel(hdr, "", &lv_font_montserrat_24, C_TEXT);
+    g_lblAudio = uiLabel(hdr, "", &uiFont24, C_TEXT);
     lv_obj_align(g_lblAudio, LV_ALIGN_CENTER, 110, 0);
     lv_obj_add_flag(g_lblAudio, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(g_lblAudio, 16);
     lv_obj_add_event_cb(g_lblAudio, audioEventCb, LV_EVENT_CLICKED, nullptr);
     aggiornaIconaAudio();
-    g_lblWifi = uiLabel(hdr, "starting", &lv_font_montserrat_14, C_MUTED);
+    g_lblWifi = uiLabel(hdr, trad(TX_WIFI_AVVIO), &uiFont14, C_MUTED);
     lv_obj_align(g_lblWifi, LV_ALIGN_RIGHT_MID, -12, 0);
 #if SHOW_TOUCH_DEBUG
-    g_lblTouch = uiLabel(hdr, "", &lv_font_montserrat_14, C_PURPLE);
+    g_lblTouch = uiLabel(hdr, "", &uiFont14, C_PURPLE);
     lv_obj_align(g_lblTouch, LV_ALIGN_RIGHT_MID, -260, 0);
 #endif
 
     /* ---- banner ---- */
     g_banner = fascia(UI_BANNER_Y, UI_BANNER_H, C_CARD);
-    g_lblBanner = uiLabel(g_banner, "Starting...", &lv_font_montserrat_16, C_MUTED);
+    g_lblBanner = uiLabel(g_banner, trad(TX_AVVIO), &uiFont16, C_MUTED);
     lv_obj_set_width(g_lblBanner, UI_W - 24);
     lv_label_set_long_mode(g_lblBanner, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(g_lblBanner, LV_TEXT_ALIGN_CENTER, 0);
@@ -444,13 +449,13 @@ void uiCreate()
 
     /* ---- tab bar ---- */
     lv_obj_t *bar = fascia(UI_TABBAR_Y, UI_TABBAR_H, C_BG);
-    g_btnF1  = bottone(bar, UI_MAIN_F1_X,  UI_MAIN_F1_W,  "F1",     &lv_font_montserrat_24, mainEventCb, 0, &g_lblF1);
-    g_btnCal = bottone(bar, UI_MAIN_CAL_X, UI_MAIN_CAL_W, "FOOTBALL", &lv_font_montserrat_20, mainEventCb, 1, &g_lblCal);
+    g_btnF1  = bottone(bar, UI_MAIN_F1_X,  UI_MAIN_F1_W,  "F1",     &uiFont24, mainEventCb, 0, &g_lblF1);
+    g_btnCal = bottone(bar, UI_MAIN_CAL_X, UI_MAIN_CAL_W, trad(TX_CALCIO), lingua() == L_EL ? &uiFont18 : &uiFont20, mainEventCb, 1, &g_lblCal);
     lv_obj_t *sep = uiBox(bar, UI_SUB_X0 - 8, 10, 2, UI_TAB_H - 8, C_BORDER);
     (void)sep;
     for (uint8_t i = 0; i < UI_SUB_MAX; ++i) {
         g_sub[i] = bottone(bar, UI_SUB_X0 + i * UI_SUB_CAL_STEP, UI_SUB_CAL_W, "",
-                           &lv_font_montserrat_16, subEventCb, i, &g_subLbl[i]);
+                           &uiFont16, subEventCb, i, &g_subLbl[i]);
     }
 
     /* ---- pages ---- */

@@ -18,22 +18,29 @@ static constexpr uint16_t SCREEN_HEIGHT = 600;
 static constexpr char WIFI_SSID[]     = "YOUR_NETWORK";
 static constexpr char WIFI_PASSWORD[] = "YOUR_PASSWORD";
 
-/* Italian time zone with automatic daylight saving change */
-static constexpr char TZ_ITALIA[] = "CET-1CEST,M3.5.0,M10.5.0/3";
+/* ---- Country ------------------------------------------------------------- */
+/* It decides the league, the language and the time zone. This is only the value
+ * of the first start: then it is chosen on http://sport-p4.local
+ *   IT Serie A          EN Premier League   ES LaLiga           DE Bundesliga
+ *   FR Ligue 1          PT Primeira Liga    NL Eredivisie       BE Pro League
+ *   TR Super Lig        SC Premiership (Scotland)               AT Bundesliga
+ *   GR Super League (Greece)                                                  */
+#define PAESE_PREDEFINITO "IT"
+
+/* Where the users ask for a league that is not in the list: the comments of the
+ * article (Italian page for the Italian language, English page for the others) */
+static constexpr char RICHIESTE_URL_IT[] =
+    "https://www.emgi.it/2026/10/04/dashboard-formula-1-calcio-tempo-reale-esp32-p4-case-3d/#respond";
+static constexpr char RICHIESTE_URL_EN[] =
+    "https://www.emgi.it/en/2026/10/04/formula-1-football-dashboard-esp32-p4/#respond";
 
 static constexpr uint32_t WEB_HTTP_TIMEOUT_MS = 12000;
 
 /* ---- Football (ESPN, no API key) ------------------------------------------ */
 static constexpr uint8_t CALCIO_COMP_COUNT = 6;
+/* 0 is the league of the country: see PAESI in Lingue.cpp. Names: compTab(), compNome() */
 static const char *const CALCIO_SLUG[CALCIO_COMP_COUNT] = {
-    "ita.1", "uefa.nations", "uefa.champions", "uefa.europa", "uefa.euro", "fifa.world",
-};
-static const char *const CALCIO_TAB[CALCIO_COMP_COUNT] = {
-    "SERIE A", "NATIONS", "CHAMPIONS", "EUROPA L.", "EUROS", "WORLD CUP",
-};
-static const char *const CALCIO_NOME[CALCIO_COMP_COUNT] = {
-    "Serie A", "UEFA Nations League", "UEFA Champions League",
-    "UEFA Europa League", "UEFA European Championship", "FIFA World Cup",
+    "", "uefa.nations", "uefa.champions", "uefa.europa", "uefa.euro", "fifa.world",
 };
 /* Window of the matches shown: from 2 days ago to 7 days ahead
  * (a whole week also covers the international breaks).

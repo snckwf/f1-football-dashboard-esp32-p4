@@ -3,12 +3,13 @@
 #include <Preferences.h>
 #include <stdarg.h>
 #include "AppConfig.h"
+#include "Lingue.h"
 #include "Settings.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
 struct Notifica {
-    char         testo[120];
+    char         testo[220];
     NotificaTipo tipo;
 };
 
@@ -69,11 +70,12 @@ void notifyDemoSuoni()
 
 void notifica(NotificaTipo tipo, SoundEvent suono, const char *fmt, ...)
 {
-    char buf[120];
+    char buf[220];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
+    tagliaUtf8(buf);
 
     const uint8_t modo = g_prossModo;
     const uint8_t sub  = g_prossSub;

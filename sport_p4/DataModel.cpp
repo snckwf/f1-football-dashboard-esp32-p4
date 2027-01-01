@@ -1,11 +1,13 @@
 #include "DataModel.h"
 
+#include "Lingue.h"
+#include "Nazioni.h"
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
 Competizione *g_comp   = nullptr;
-Classifica    g_classSerieA;
+Classifica    g_classCampionato;
 F1Dati       *g_f1     = nullptr;
 F1Live       *g_f1live = nullptr;
 Tracciato    *g_trk    = nullptr;
@@ -37,7 +39,7 @@ void initDataModel()
     g_f1live = static_cast<F1Live *>(allocaPsram(sizeof(F1Live)));
     g_trk    = static_cast<Tracciato *>(allocaPsram(sizeof(Tracciato)));
     g_det    = static_cast<DettaglioPartita *>(allocaPsram(sizeof(DettaglioPartita)));
-    memset(&g_classSerieA, 0, sizeof(g_classSerieA));
+    memset(&g_classCampionato, 0, sizeof(g_classCampionato));
     Serial.printf("[DATA] football %u B, f1 %u B, live %u B\n",
                   (unsigned)(sizeof(Competizione) * CALCIO_COMP_COUNT),
                   (unsigned)sizeof(F1Dati), (unsigned)sizeof(F1Live));
@@ -189,10 +191,11 @@ long parseOffset(const char *s)
 
 void fmtGiorno(time_t t, char *out, size_t n)
 {
-    static const char *const gg[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    static const Testo gg[7] = { TX_DOM, TX_LUN, TX_MAR, TX_MER, TX_GIO, TX_VEN, TX_SAB };
+    const char sep = lingua() == L_DE || lingua() == L_TR ? '.' : (lingua() == L_NL ? '-' : '/');
     struct tm lt;
     localtime_r(&t, &lt);
-    snprintf(out, n, "%s %02d/%02d", gg[lt.tm_wday % 7], lt.tm_mday, lt.tm_mon + 1);
+    snprintf(out, n, "%s %02d%c%02d", trad(gg[lt.tm_wday % 7]), lt.tm_mday, sep, lt.tm_mon + 1);
 }
 
 void fmtOra(time_t t, char *out, size_t n)
@@ -229,25 +232,18 @@ uint32_t tempoGiroMs(const char *s)
 /* ---------------------------------------------------------------------------
  *  Short display names
  * ------------------------------------------------------------------------- */
-struct Traduzione { const char *en; const char *it; };
-static const Traduzione NOMI[] = {
-    /* national teams: shorter or more common names */
-    { "Republic of Ireland", "Ireland" }, { "Czech Republic", "Czechia" },
-    { "Turkiye", "Turkey" }, { "Bosnia-Herzegovina", "Bosnia" },
-    { "Bosnia and Herzegovina", "Bosnia" }, { "Cote d'Ivoire", "Ivory Coast" },
-    { "United States", "USA" },
-    /* clubs: ESPN names shortened */
+struct NomeClub { const char *espn; const char *breve; };
+static const NomeClub CLUB[] = {
     { "Inter Milan", "Inter" }, { "Internazionale", "Inter" }, { "AC Milan", "Milan" },
     { "AS Roma", "Roma" }, { "Hellas Verona", "Verona" }, { "Bayern Munich", "Bayern" },
-    { "Atletico Madrid", "Atletico Madrid" }, { "Sporting CP", "Sporting" },
+    { "Sporting CP", "Sporting" },
 };
 
-const char *nomeItaliano(const char *eng)
+const char *nomeSquadra(const char *eng)
 {
     if (eng == nullptr) return "";
-    for (const auto &t : NOMI) {
-        if (strcmp(eng, t.en) == 0) return t.it;
-    }
+    for (const auto &n : NAZIONI) if (strcmp(eng, n.espn) == 0) return n.n[lingua()];
+    for (const auto &c : CLUB)    if (strcmp(eng, c.espn) == 0) return c.breve;
     return eng;
 }
 
