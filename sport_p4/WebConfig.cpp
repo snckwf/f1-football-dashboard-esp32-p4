@@ -121,10 +121,11 @@ function stato(primo){fetch("/api/stato").then(r=>r.json()).then(j=>{
  if(primo){$("volume").value=j.volume;$("v_volume").textContent=j.volume;$("luce").value=j.luce;$("v_luce").textContent=j.luce+"%";
   $("standby").value=j.standby;for(const k of ["suoni","avvCalcio","avvRossi","avvF1"])$(k).checked=j[k];comp=j.comp;disegnaComp()}
  const i=j.info;$("info").innerHTML=Object.entries(i).map(([k,v])=>"<dt>"+k+"</dt><dd>"+v+"</dd>").join("")})}
-let wLista=null,wAltra=false;
+let wLista=null,wAltra=false,wUso=0;
+for(const e of ["input","pointerdown"])$("wifi").addEventListener(e,()=>wUso=Date.now());
 const wPost=(u,o)=>fetch(u,{method:"POST",headers:{"X-Sport-P4":"1"},body:new URLSearchParams(o)});
 function wScelta(){$("w_altra").hidden=$("w_lista").value!=="1"}
-function wifi(){return fetch("/api/wifi").then(r=>r.json()).then(j=>{
+function wifi(){return fetch(Date.now()-wUso<60000?"/api/wifi?uso=1":"/api/wifi").then(r=>r.json()).then(j=>{
  $("w_ora").textContent=j.ap?(j.ssid?j.ssid+" is not answering. It stays saved: choose another network only if you want to change it.":"Choose your home network.")
   :"In use: "+j.ssid+". If the new network does not work the board goes back to this one.";
  if(j.ap&&!wAltra){wAltra=true;document.querySelector("main").insertBefore($("wifi"),document.querySelector("section"))}
@@ -228,6 +229,10 @@ static void prova()
 /* ---- WiFi ---------------------------------------------------------------- */
 static void inviaWifi()
 {
+    /* uso=1: someone has touched the WiFi section in the last minute. An open
+     * page alone is not enough, or a forgotten one would stop the board from
+     * going back to the saved network. */
+    if (s_server.hasArg("uso")) wifiPaginaInUso();
     static WifiStato w;                  /* only the web task uses it */
     wifiLeggiStato(w);
     JsonDocument d;
