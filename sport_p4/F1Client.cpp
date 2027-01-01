@@ -4,7 +4,11 @@
  *  Drivers' standings, constructors' standings, result of the last race and
  *  calendar of the next GP (also used by the live task to know when to
  *  connect). Jolpica limit: few requests per second, so the
- *  four calls are spaced out.
+ *  calls are spaced out.
+ *
+ *  Season change: from January until the first race the new season is empty.
+ *  The standings answer 200 with an empty list, last/results answers 404. That is
+ *  not an error: the previous season is downloaded (once) and shown instead.
  * ========================================================================== */
 #include <ArduinoJson.h>
 #include "PsramJson.h"
@@ -15,23 +19,29 @@
 #include "DataModel.h"
 #include "esp_heap_caps.h"
 
-static const char BASE[] = "https://api.jolpi.ca/ergast/f1/current/";
+static const char BASE[] = "https://api.jolpi.ca/ergast/f1/";
+
+enum Esito : uint8_t {
+    ESITO_ERRORE,      /* network, HTTP or JSON error: retry soon          */
+    ESITO_VUOTO,       /* valid answer, but the season has no data yet     */
+    ESITO_OK
+};
 
 static F1Dati *s_nuovo = nullptr;   /* working copy in PSRAM */
 
-static bool scarica(const char *percorso, JsonDocument &doc, JsonDocument *filtro)
+/* anno: "current" or the year of the season. codice: HTTP code, if requested */
+static bool scarica(const char *anno, const char *percorso, JsonDocument &doc, int *codice = nullptr)
 {
     String body;
-    const int code = httpGet(String(BASE) + percorso, body);
+    const int code = httpGet(String(BASE) + anno + "/" + percorso, body);
+    if (codice != nullptr) *codice = code;
     if (code != HTTP_CODE_OK) {
-        Serial.printf("[F1] %s HTTP %d\n", percorso, code);
+        Serial.printf("[F1] %s/%s HTTP %d\n", anno, percorso, code);
         return false;
     }
-    DeserializationError err = filtro != nullptr
-        ? deserializeJson(doc, body, DeserializationOption::Filter(*filtro), DeserializationOption::NestingLimit(40))
-        : deserializeJson(doc, body, DeserializationOption::NestingLimit(40));
+    DeserializationError err = deserializeJson(doc, body, DeserializationOption::NestingLimit(40));
     if (err) {
-        Serial.printf("[F1] %s JSON %s\n", percorso, err.c_str());
+        Serial.printf("[F1] %s/%s JSON %s\n", anno, percorso, err.c_str());
         return false;
     }
     return true;
@@ -45,12 +55,16 @@ static void copia(char *dst, size_t n, const char *src)
 /* ---------------------------------------------------------------------------
  *  Drivers' standings
  * ------------------------------------------------------------------------- */
-static bool leggiPiloti(F1Dati &d)
+/* annoApi: the year "current" stands for, as told by the API (0 = unknown) */
+static Esito leggiPiloti(F1Dati &d, const char *anno, int *annoApi)
 {
     JsonDocument doc(PSRAM_JSON);
-    if (!scarica("driverStandings.json", doc, nullptr)) return false;
-    JsonObject lista = doc["MRData"]["StandingsTable"]["StandingsLists"][0];
-    if (lista.isNull()) return false;
+    if (!scarica(anno, "driverStandings.json", doc)) return ESITO_ERRORE;
+    JsonObject tabella = doc["MRData"]["StandingsTable"];
+    if (!tabella["StandingsLists"].is<JsonArray>()) return ESITO_ERRORE;
+    if (annoApi != nullptr) *annoApi = atoi(tabella["season"] | "0");
+    JsonObject lista = tabella["StandingsLists"][0];
+    if (lista["DriverStandings"].size() == 0) return ESITO_VUOTO;
     copia(d.stagione, sizeof(d.stagione), lista["season"] | "");
     d.round = (uint8_t)atoi(lista["round"] | "0");
     d.nPiloti = 0;
@@ -66,18 +80,22 @@ static bool leggiPiloti(F1Dati &d)
         p.colore = coloreTeam(s["Constructors"][0]["constructorId"] | "");
         if (p.pos == 0) p.pos = d.nPiloti;
     }
-    return d.nPiloti > 0;
+    return ESITO_OK;
 }
 
 /* ---------------------------------------------------------------------------
  *  Constructors' standings
  * ------------------------------------------------------------------------- */
-static bool leggiTeam(F1Dati &d)
+static Esito leggiTeam(F1Dati &d, const char *anno)
 {
     JsonDocument doc(PSRAM_JSON);
-    if (!scarica("constructorStandings.json", doc, nullptr)) return false;
-    JsonObject lista = doc["MRData"]["StandingsTable"]["StandingsLists"][0];
-    if (lista.isNull()) return false;
+    if (!scarica(anno, "constructorStandings.json", doc)) return ESITO_ERRORE;
+    JsonObject tabella = doc["MRData"]["StandingsTable"];
+    if (!tabella["StandingsLists"].is<JsonArray>()) return ESITO_ERRORE;
+    JsonObject lista = tabella["StandingsLists"][0];
+    if (lista["ConstructorStandings"].size() == 0) return ESITO_VUOTO;
+    copia(d.stagioneTeam, sizeof(d.stagioneTeam), lista["season"] | "");
+    d.roundTeam = (uint8_t)atoi(lista["round"] | "0");
     d.nTeam = 0;
     for (JsonObject s : lista["ConstructorStandings"].as<JsonArray>()) {
         if (d.nTeam >= 12) break;
@@ -89,7 +107,7 @@ static bool leggiTeam(F1Dati &d)
         t.colore = coloreTeam(s["Constructor"]["constructorId"] | "");
         if (t.pos == 0) t.pos = d.nTeam;
     }
-    return d.nTeam > 0;
+    return ESITO_OK;
 }
 
 /* ---------------------------------------------------------------------------
@@ -111,12 +129,19 @@ static void traduciStato(const char *st, char *out, size_t n)
     snprintf(out, n, "Ret. %s", st);
 }
 
-static bool leggiUltimaGara(F1Dati &d)
+/* With no race run yet Jolpica answers 404 ("Race round not found"). It counts
+ * as "empty" only if the standings are empty too: otherwise it is an error. */
+static Esito leggiUltimaGara(F1Dati &d, const char *anno, bool stagioneVuota)
 {
     JsonDocument doc(PSRAM_JSON);
-    if (!scarica("last/results.json", doc, nullptr)) return false;
-    JsonObject gara = doc["MRData"]["RaceTable"]["Races"][0];
-    if (gara.isNull()) return false;
+    int code = 0;
+    if (!scarica(anno, "last/results.json", doc, &code))
+        return (code == HTTP_CODE_NOT_FOUND && stagioneVuota) ? ESITO_VUOTO : ESITO_ERRORE;
+    JsonObject tabella = doc["MRData"]["RaceTable"];
+    if (!tabella["Races"].is<JsonArray>()) return ESITO_ERRORE;
+    JsonObject gara = tabella["Races"][0];
+    if (gara["Results"].size() == 0) return ESITO_VUOTO;
+    copia(d.garaStagione, sizeof(d.garaStagione), gara["season"] | "");
 
     char nome[64];
     copia(nome, sizeof(nome), gara["raceName"] | "");
@@ -143,7 +168,7 @@ static bool leggiUltimaGara(F1Dati &d)
         if (tempo[0] != 0) copia(x.tempo, sizeof(x.tempo), tempo);
         else               traduciStato(r["status"] | "", x.tempo, sizeof(x.tempo));
     }
-    return d.nRis > 0;
+    return ESITO_OK;
 }
 
 /* ---------------------------------------------------------------------------
@@ -164,12 +189,12 @@ static void aggiungiSessione(F1Dati &d, const char *nome, JsonObject s)
 static bool leggiProssimo(F1Dati &d)
 {
     JsonDocument doc(PSRAM_JSON);
-    if (!scarica("next.json", doc, nullptr)) return false;
+    if (!scarica("current", "next.json", doc)) return false;
     d.nSessioni = 0;
     d.prossimoNome[0] = 0;
     d.prossimoLuogo[0] = 0;
     JsonObject g = doc["MRData"]["RaceTable"]["Races"][0];
-    if (g.isNull()) return true;   /* season over: no GP scheduled */
+    if (g.isNull()) return true;   /* season over or calendar not published yet */
 
     char nome[64];
     copia(nome, sizeof(nome), g["raceName"] | "");
@@ -214,19 +239,74 @@ static bool leggiProssimo(F1Dati &d)
 /* ---------------------------------------------------------------------------
  *  Full cycle
  * ------------------------------------------------------------------------- */
+static void pausa() { vTaskDelay(pdMS_TO_TICKS(400)); }
+
+/* true if the block already holds data of that season: no need to ask again */
+static bool giaPresente(uint8_t n, const char *stagione, const char *anno)
+{
+    return n > 0 && strcmp(stagione, anno) == 0;
+}
+
+/* Blocks still empty in the new season: previous season. A season that is over no
+ * longer changes, so each block is downloaded once per boot (s_precXxx = year
+ * already downloaded) and then only "current" is asked. */
+static bool completaConPrecedente(F1Dati &d, int annoNuovo, Esito piloti, Esito team, Esito gara)
+{
+    static int s_precPiloti = 0, s_precTeam = 0, s_precGara = 0;
+    const int prec = annoNuovo - 1;
+    char anno[12];
+    snprintf(anno, sizeof(anno), "%d", prec);
+    bool ok = true;
+
+    if (piloti == ESITO_VUOTO) {
+        if (s_precPiloti != prec || !giaPresente(d.nPiloti, d.stagione, anno)) {
+            pausa();
+            if (leggiPiloti(d, anno, nullptr) == ESITO_OK) s_precPiloti = prec;
+            else ok = false;
+        }
+        d.pilotiPrec = giaPresente(d.nPiloti, d.stagione, anno);
+    }
+    if (team == ESITO_VUOTO) {
+        if (s_precTeam != prec || !giaPresente(d.nTeam, d.stagioneTeam, anno)) {
+            pausa();
+            if (leggiTeam(d, anno) == ESITO_OK) s_precTeam = prec;
+            else ok = false;
+        }
+        d.teamPrec = giaPresente(d.nTeam, d.stagioneTeam, anno);
+    }
+    if (gara == ESITO_VUOTO) {
+        if (s_precGara != prec || !giaPresente(d.nRis, d.garaStagione, anno)) {
+            pausa();
+            if (leggiUltimaGara(d, anno, false) == ESITO_OK) s_precGara = prec;
+            else ok = false;
+        }
+        d.garaPrec = giaPresente(d.nRis, d.garaStagione, anno);
+    }
+    return ok;
+}
+
 static bool pollF1Once()
 {
     if (dataLock(500)) { memcpy(s_nuovo, g_f1, sizeof(F1Dati)); dataUnlock(); }
     else return false;
 
-    bool ok = true;
-    ok &= leggiPiloti(*s_nuovo);
-    vTaskDelay(pdMS_TO_TICKS(400));
-    ok &= leggiTeam(*s_nuovo);
-    vTaskDelay(pdMS_TO_TICKS(400));
-    ok &= leggiUltimaGara(*s_nuovo);
-    vTaskDelay(pdMS_TO_TICKS(400));
-    ok &= leggiProssimo(*s_nuovo);
+    int annoApi = 0;
+    const Esito piloti = leggiPiloti(*s_nuovo, "current", &annoApi);
+    if (piloti == ESITO_OK) s_nuovo->pilotiPrec = false;
+    pausa();
+    const Esito team = leggiTeam(*s_nuovo, "current");
+    if (team == ESITO_OK) s_nuovo->teamPrec = false;
+    pausa();
+    const Esito gara = leggiUltimaGara(*s_nuovo, "current", piloti == ESITO_VUOTO);
+    if (gara == ESITO_OK) s_nuovo->garaPrec = false;
+    pausa();
+    bool ok = leggiProssimo(*s_nuovo);
+    ok &= piloti != ESITO_ERRORE && team != ESITO_ERRORE && gara != ESITO_ERRORE;
+
+    if (piloti == ESITO_VUOTO || team == ESITO_VUOTO || gara == ESITO_VUOTO) {
+        if (annoApi > 2000) ok &= completaConPrecedente(*s_nuovo, annoApi, piloti, team, gara);
+        else ok = false;        /* year unknown: retry */
+    }
 
     if (dataLock(1000)) {
         s_nuovo->ok = ok || g_f1->ok;
@@ -234,9 +314,10 @@ static bool pollF1Once()
         memcpy(g_f1, s_nuovo, sizeof(F1Dati));
         dataUnlock();
     }
-    Serial.printf("[F1] Jolpica %s: %u drivers, %u teams, last race %s, next %s\n",
-                  ok ? "ok" : "partial", s_nuovo->nPiloti, s_nuovo->nTeam,
-                  s_nuovo->garaNome, s_nuovo->prossimoNome);
+    Serial.printf("[F1] Jolpica %s: %u drivers (%s), %u teams (%s), last race %s %s, next %s\n",
+                  ok ? "ok" : "partial", s_nuovo->nPiloti, s_nuovo->stagione,
+                  s_nuovo->nTeam, s_nuovo->stagioneTeam,
+                  s_nuovo->garaNome, s_nuovo->garaStagione, s_nuovo->prossimoNome);
     return ok;
 }
 
