@@ -64,4 +64,4 @@ Code: [MIT](LICENSE) · guides, diagrams and images: [CC BY-SA 4.0](https://crea
 
 Accented and Turkish letters come from [Montserrat](https://github.com/JulietaUla/Montserrat) and Greek letters from [Manrope](https://github.com/sharanda/manrope), both under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
-**Massimiliano Sandrin** · [eMGi.it](https://www.emgi.it/en/)
+**[eMGi.it](https://www.emgi.it/en/)**
