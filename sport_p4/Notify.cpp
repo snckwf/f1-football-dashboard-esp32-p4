@@ -78,8 +78,9 @@ void notifica(NotificaTipo tipo, SoundEvent suono, const char *fmt, ...)
     const uint8_t modo = g_prossModo;
     const uint8_t sub  = g_prossSub;
     g_prossModo = 255;
-    /* alerts disabled from the web page: no banner, sound or wake-up */
-    if ((modo == 1 && !imp().avvisiCalcio) || (modo == 0 && !imp().avvisiF1)) {
+    /* alerts disabled from the web page: no banner, sound or wake-up.
+     * Red cards have their own switch (avvisiRossi), checked by the caller. */
+    if ((modo == 1 && !imp().avvisiCalcio && suono != SND_ESPULSIONE) || (modo == 0 && !imp().avvisiF1)) {
         Serial.printf("[ALERT disabled] %s\n", buf);
         return;
     }

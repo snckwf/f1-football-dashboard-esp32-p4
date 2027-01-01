@@ -413,7 +413,9 @@ static bool pollLista(uint8_t c)
     if (risposta && n == 0) {
         /* empty window: "current" matchday according to ESPN (often the last one played) */
         String url = String(BASE_SB) + CALCIO_SLUG[c] + "/scoreboard";
-        if (httpGet(url, body) == HTTP_CODE_OK) parseScoreboard(body, s_tmp, n);
+        ultimoCodice = httpGet(url, body);
+        /* if this fails keep the previous list and retry soon: an empty list is not a valid result */
+        risposta = ultimoCodice == HTTP_CODE_OK && parseScoreboard(body, s_tmp, n);
         body = "";
         ripiego = true;
     }
