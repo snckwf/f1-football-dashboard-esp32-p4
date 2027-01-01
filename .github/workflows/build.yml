@@ -3,9 +3,9 @@ name: Build sketch
 on:
   push:
     branches: [main]
-    paths: ["sport_p4/**", ".github/workflows/build.yml"]
+    paths: ["sport_p4/**", "tools/**", "downloads/**", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["sport_p4/**", ".github/workflows/build.yml"]
+    paths: ["sport_p4/**", "tools/**", "downloads/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -62,5 +62,19 @@ jobs:
           arduino-cli core list
           arduino-cli lib list
 
-      - name: Compile
-        run: arduino-cli compile --fqbn "$FQBN" sport_p4
+      - name: Check that the sketches to download are up to date
+        run: python3 tools/make_country_sketches.py --check
+
+      # Same folder for every country: only the files that change are compiled again
+      - name: Compile the sketch of every country
+        run: |
+          python3 tools/make_country_sketches.py --dir "$RUNNER_TEMP/countries"
+          mkdir -p "$RUNNER_TEMP/build/sport_p4"
+          for dir in "$RUNNER_TEMP"/countries/*/; do
+            name=$(basename "$dir")
+            echo "::group::$name"
+            mv "$dir/$name.ino" "$dir/sport_p4.ino"
+            rsync -r --checksum --delete "$dir" "$RUNNER_TEMP/build/sport_p4/"
+            arduino-cli compile --fqbn "$FQBN" --build-path "$RUNNER_TEMP/build/out" "$RUNNER_TEMP/build/sport_p4"
+            echo "::endgroup::"
+          done

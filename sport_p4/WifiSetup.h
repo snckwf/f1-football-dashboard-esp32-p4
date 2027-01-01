@@ -35,7 +35,7 @@ struct WifiStato {
     bool     scansione;       /* searching for networks                     */
     bool     configurata;     /* there is a saved network or AppConfig.h    */
     char     ssid[33];        /* network in use, "" if none                 */
-    char     esito[120];      /* outcome of the last attempt                */
+    char     esito[220];      /* outcome of the last attempt                */
     char     apSsid[33];
     char     apPassword[16];
     char     apIp[16];

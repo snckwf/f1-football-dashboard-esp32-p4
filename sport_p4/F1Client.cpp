@@ -17,6 +17,7 @@
 #include "AppConfig.h"
 #include "Clients.h"
 #include "DataModel.h"
+#include "Etichette.h"
 #include "esp_heap_caps.h"
 
 static const char BASE[] = "https://api.jolpi.ca/ergast/f1/";
@@ -113,20 +114,23 @@ static Esito leggiTeam(F1Dati &d, const char *anno)
 /* ---------------------------------------------------------------------------
  *  Last race
  * ------------------------------------------------------------------------- */
-static void traduciStato(const char *st, char *out, size_t n)
+/* true if the driver is out: retired, disqualified, not started */
+static bool traduciStato(const char *st, char *out, size_t n)
 {
-    if (st == nullptr || *st == 0)              { snprintf(out, n, "--"); return; }
+    if (st == nullptr || *st == 0)              { snprintf(out, n, "--"); return false; }
     if (strncmp(st, "+", 1) == 0) {
         /* "+1 Lap", "+2 Laps" */
         const int giri = atoi(st + 1);
-        snprintf(out, n, "+%d %s", giri, giri == 1 ? "lap" : "laps");
-        return;
+        snprintf(out, n, trad(giri == 1 ? TX_R_GIRO : TX_R_GIRI), giri);
+        return false;
     }
-    if (strstr(st, "Lapped"))                   { snprintf(out, n, "lapped"); return; }
-    if (strstr(st, "Disqualified"))             { snprintf(out, n, "Disqualified"); return; }
-    if (strstr(st, "Did not start") || strstr(st, "Withdrew")) { snprintf(out, n, "Did not start"); return; }
-    if (strstr(st, "Finished"))                 { snprintf(out, n, "Finished"); return; }
-    snprintf(out, n, "Ret. %s", st);
+    if (strstr(st, "Lapped"))                   { snprintf(out, n, "%s", trad(TX_R_DOPPIATO)); return false; }
+    if (strstr(st, "Disqualified"))             { snprintf(out, n, "%s", trad(TX_R_SQUAL)); return true; }
+    if (strstr(st, "Did not start") || strstr(st, "Withdrew")) { snprintf(out, n, "%s", trad(TX_R_DNS)); return true; }
+    if (strstr(st, "Finished"))                 { snprintf(out, n, "%s", trad(TX_R_ARRIVATO)); return false; }
+    if (strcmp(st, "Retired") == 0)             { snprintf(out, n, "%s", trad(TX_RIT)); return true; }
+    snprintf(out, n, trad(TX_R_RIT), st);
+    return true;
 }
 
 /* With no race run yet Jolpica answers 404 ("Race round not found"). It counts
@@ -156,6 +160,7 @@ static Esito leggiUltimaGara(F1Dati &d, const char *anno, bool stagioneVuota)
         if (d.nRis >= 26) break;
         F1Risultato &x = d.ris[d.nRis++];
         x.pos     = (uint8_t)atoi(r["position"] | "0");
+        x.fuori   = false;
         x.griglia = (uint8_t)atoi(r["grid"] | "0");
         x.giri    = (uint8_t)atoi(r["laps"] | "0");
         x.punti   = atof(r["points"] | "0");
@@ -166,7 +171,7 @@ static Esito leggiUltimaGara(F1Dati &d, const char *anno, bool stagioneVuota)
         x.giroVeloce = strcmp(r["FastestLap"]["rank"] | "", "1") == 0;
         const char *tempo = r["Time"]["time"] | "";
         if (tempo[0] != 0) copia(x.tempo, sizeof(x.tempo), tempo);
-        else               traduciStato(r["status"] | "", x.tempo, sizeof(x.tempo));
+        else               x.fuori = traduciStato(r["status"] | "", x.tempo, sizeof(x.tempo));
     }
     return ESITO_OK;
 }

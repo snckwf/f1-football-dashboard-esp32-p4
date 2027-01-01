@@ -2,6 +2,8 @@
  *  UiWifi - setup screen: how to join the access point and choose the network
  * ========================================================================== */
 #include "Ui.h"
+#include "Font.h"
+#include "Etichette.h"
 #include "WifiSetup.h"
 
 static lv_obj_t *g_pannello = nullptr;
@@ -23,8 +25,8 @@ static void creaQr(lv_obj_t *parent, const WifiStato &w)
     lv_qrcode_set_light_color(qr, lv_color_white());
     lv_qrcode_update(qr, testo, strlen(testo));
     lv_obj_center(qr);
-    lv_obj_t *l = uiCol(parent, 680, 362, 304, &lv_font_montserrat_16, C_MUTED, LV_TEXT_ALIGN_CENTER);
-    lv_label_set_text(l, "Scan with the phone camera");
+    lv_obj_t *l = uiCol(parent, 680, 362, 304, &uiFont16, C_MUTED, LV_TEXT_ALIGN_CENTER);
+    lv_label_set_text(l, trad(TX_WIFI_QR));
 #else
     (void)parent;
     (void)w;
@@ -46,7 +48,7 @@ static void nascondiCb(lv_event_t *e)
 
 static void riga(const char *nome, const char *valore, lv_coord_t y)
 {
-    lv_obj_t *a = uiLabel(g_pannello, nome, &lv_font_montserrat_18, C_MUTED);
+    lv_obj_t *a = uiLabel(g_pannello, nome, &uiFont18, C_MUTED);
     lv_obj_set_pos(a, 56, y + 10);
     lv_obj_t *b = uiLabel(g_pannello, valore, &lv_font_montserrat_36, C_TEXT);
     lv_obj_set_pos(b, 190, y);
@@ -54,7 +56,7 @@ static void riga(const char *nome, const char *valore, lv_coord_t y)
 
 static void crea(lv_obj_t *schermo, const WifiStato &w)
 {
-    char buf[120];
+    char buf[200];
     char nome[33];
     g_pannello = uiCard(schermo, 0, UI_BANNER_Y, UI_W, UI_H - UI_BANNER_Y);
     lv_obj_set_style_bg_color(g_pannello, C_BG, 0);
@@ -62,13 +64,16 @@ static void crea(lv_obj_t *schermo, const WifiStato &w)
     lv_obj_set_style_radius(g_pannello, 0, 0);
     lv_obj_set_style_pad_all(g_pannello, 0, 0);
 
-    lv_obj_t *t = uiLabel(g_pannello, LV_SYMBOL_WIFI "  WiFi setup", &lv_font_montserrat_28, C_ORANGE);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_WIFI "  %s", trad(TX_WIFI_TITOLO));
+    lv_obj_t *t = uiLabel(g_pannello, buf, &uiFont28, C_ORANGE);
     lv_obj_set_pos(t, 24, 16);
 
     if (w.configurata) {
         asciiFold(w.ssid, nome, sizeof(nome));
-        snprintf(buf, sizeof(buf), "%s is not answering: I keep looking for it", nome);
-        lv_obj_t *s = uiCol(g_pannello, 300, 24, 560, &lv_font_montserrat_16, C_MUTED, LV_TEXT_ALIGN_LEFT);
+        snprintf(buf, sizeof(buf), trad(TX_WIFI_CERCO), nome);
+        lv_obj_update_layout(t);
+        const lv_coord_t x = 24 + lv_obj_get_width(t) + 24;       /* the title changes with the language */
+        lv_obj_t *s = uiCol(g_pannello, x, 24, 870 - x, &uiFont16, C_MUTED, LV_TEXT_ALIGN_LEFT);
         uiSetText(s, buf);
 
         lv_obj_t *b = lv_button_create(g_pannello);
@@ -77,27 +82,27 @@ static void crea(lv_obj_t *schermo, const WifiStato &w)
         lv_obj_set_style_bg_color(b, C_CARD2, 0);
         lv_obj_set_style_shadow_width(b, 0, 0);
         lv_obj_add_event_cb(b, nascondiCb, LV_EVENT_CLICKED, nullptr);
-        lv_obj_center(uiLabel(b, "HIDE", &lv_font_montserrat_16, C_TEXT));
+        lv_obj_center(uiLabel(b, trad(TX_WIFI_NASCONDI), &uiFont16, C_TEXT));
     }
 
-    lv_obj_t *p1 = uiLabel(g_pannello, "1. Join this network with your phone", &lv_font_montserrat_20, C_CYAN);
+    lv_obj_t *p1 = uiLabel(g_pannello, trad(TX_WIFI_P1), &uiFont20, C_CYAN);
     lv_obj_set_pos(p1, 24, 88);
-    riga("Network", w.apSsid, 124);
-    riga("Password", w.apPassword, 176);
+    riga(trad(TX_WIFI_RETE), w.apSsid, 124);
+    riga(trad(TX_WIFI_PASS), w.apPassword, 176);
 
-    lv_obj_t *p2 = uiLabel(g_pannello, "2. Open this address, if the page does not open by itself",
-                           &lv_font_montserrat_20, C_CYAN);
+    lv_obj_t *p2 = uiLabel(g_pannello, trad(TX_WIFI_P2),
+                           &uiFont20, C_CYAN);
     lv_obj_set_pos(p2, 24, 248);
     snprintf(buf, sizeof(buf), "http://%s", w.apIp);
-    riga("Address", buf, 284);
+    riga(trad(TX_WIFI_IND), buf, 284);
 
-    lv_obj_t *p3 = uiLabel(g_pannello, "3. Choose your WiFi, type its password and tap Connect",
-                           &lv_font_montserrat_20, C_CYAN);
+    lv_obj_t *p3 = uiLabel(g_pannello, trad(TX_WIFI_P3),
+                           &uiFont20, C_CYAN);
     lv_obj_set_pos(p3, 24, 356);
 
     creaQr(g_pannello, w);
 
-    g_lblEsito = uiCol(g_pannello, 24, 440, UI_W - 48, &lv_font_montserrat_24, C_GOLD, LV_TEXT_ALIGN_CENTER);
+    g_lblEsito = uiCol(g_pannello, 24, 440, UI_W - 48, &uiFont24, C_GOLD, LV_TEXT_ALIGN_CENTER);
 }
 
 bool uiWifiUpdate(lv_obj_t *schermo)

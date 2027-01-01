@@ -8,6 +8,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "Paese.h"            /* league, language and time zone of this sketch */
 
 /* ---- Screen -------------------------------------------------------------- */
 static constexpr uint16_t SCREEN_WIDTH  = 1024;
@@ -23,22 +24,13 @@ static constexpr char WIFI_PASSWORD[] = "YOUR_PASSWORD";
  * The network stays saved and the board keeps looking for it. */
 static constexpr uint32_t WIFI_AP_DOPO_MS = 300000;      /* 5 min */
 
-/* Italian time zone with automatic daylight saving change */
-static constexpr char TZ_ITALIA[] = "CET-1CEST,M3.5.0,M10.5.0/3";
-
 static constexpr uint32_t WEB_HTTP_TIMEOUT_MS = 12000;
 
 /* ---- Football (ESPN, no API key) ------------------------------------------ */
 static constexpr uint8_t CALCIO_COMP_COUNT = 6;
+/* names: compTab(), compNome() */
 static const char *const CALCIO_SLUG[CALCIO_COMP_COUNT] = {
-    "ita.1", "uefa.nations", "uefa.champions", "uefa.europa", "uefa.euro", "fifa.world",
-};
-static const char *const CALCIO_TAB[CALCIO_COMP_COUNT] = {
-    "SERIE A", "NATIONS", "CHAMPIONS", "EUROPA L.", "EUROS", "WORLD CUP",
-};
-static const char *const CALCIO_NOME[CALCIO_COMP_COUNT] = {
-    "Serie A", "UEFA Nations League", "UEFA Champions League",
-    "UEFA Europa League", "UEFA European Championship", "FIFA World Cup",
+    LEGA_SLUG, "uefa.nations", "uefa.champions", "uefa.europa", "uefa.euro", "fifa.world",
 };
 /* Window of the matches shown: from 2 days ago to 7 days ahead
  * (a whole week also covers the international breaks).

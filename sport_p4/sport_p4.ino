@@ -4,7 +4,7 @@
  *
  *  F1        LIVE (with tyres), real-time circuit MAP, DRIVERS, CONSTRUCTORS,
  *            LAST RACE  -  sources: livetiming.formula1.com + api.jolpi.ca
- *  FOOTBALL  Serie A (with standings), Nations League, Champions League,
+ *  FOOTBALL  national league (with standings), Nations League, Champions League,
  *            Europa League, Euros, World Cup  -  source: ESPN
  *            Real-time results: alert + sound for goals, red cards and whistles.
  *            Tap a match: commentary, statistics and line-ups.
@@ -38,6 +38,7 @@
 #include "BoardLvgl.h"
 #include "Clients.h"
 #include "DataModel.h"
+#include "Etichette.h"
 #include "Notify.h"
 #include "Ui.h"
 #include "Settings.h"

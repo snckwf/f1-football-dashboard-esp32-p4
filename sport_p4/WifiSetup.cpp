@@ -10,6 +10,7 @@
 
 #include "AppConfig.h"
 #include "DataModel.h"
+#include "Etichette.h"
 #include "Notify.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -129,7 +130,7 @@ static void aggiornaStatoWifi()
     static int8_t   rssi = 0;
     static uint32_t ultimoRssi = 0;
     char nome[33];
-    char text[80];
+    char text[110];
     asciiFold(s_attuale.ssid, nome, sizeof(nome));
     if (WiFi.status() == WL_CONNECTED) {
         if (ultimoRssi == 0 || millis() - ultimoRssi >= 60000) {
@@ -140,10 +141,11 @@ static void aggiornaStatoWifi()
         if (rssi != 0) snprintf(text, sizeof(text), "%s  %u.%u.%u.%u  %d dBm", nome, ip[0], ip[1], ip[2], ip[3], rssi);
         else           snprintf(text, sizeof(text), "%s  %u.%u.%u.%u", nome, ip[0], ip[1], ip[2], ip[3]);
     } else if (s_apAperto) {
-        snprintf(text, sizeof(text), "WiFi setup: %s", s_stato.apSsid);
+        snprintf(text, sizeof(text), trad(TX_WIFI_CONF), s_stato.apSsid);
     } else {
-        snprintf(text, sizeof(text), "connecting to %s", nome);
+        snprintf(text, sizeof(text), trad(TX_WIFI_COLLEGO), nome);
     }
+    tagliaUtf8(text);
     setWifiStatusText(text);
 }
 
@@ -152,7 +154,7 @@ static void aggiornaStatoWifi()
  * the NTP client would retry only every few minutes. */
 static void avviaOra()
 {
-    configTzTime(TZ_ITALIA, "it.pool.ntp.org", "pool.ntp.org", "time.google.com");
+    configTzTime(FUSO_ORARIO, "europe.pool.ntp.org", "pool.ntp.org", "time.google.com");
 }
 
 static void evento(arduino_event_id_t id, arduino_event_info_t info)
@@ -167,20 +169,20 @@ static void testoErrore(const char *ssid, char *out, size_t n)
 {
     switch (s_motivo) {
         case WIFI_REASON_NO_AP_FOUND:
-            snprintf(out, n, "%s not found: check the name and the distance (2.4 GHz only)", ssid);
+            snprintf(out, n, trad(TX_WIFI_NO_RETE), ssid);
             break;
         case WIFI_REASON_AUTH_FAIL:
         case WIFI_REASON_AUTH_EXPIRE:
         case WIFI_REASON_MIC_FAILURE:
         case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
         case WIFI_REASON_HANDSHAKE_TIMEOUT:
-            snprintf(out, n, "%s refused the connection: check the password", ssid);
+            snprintf(out, n, trad(TX_WIFI_RIFIUTO), ssid);
             break;
         case 0:
-            snprintf(out, n, "%s: no answer from the router", ssid);
+            snprintf(out, n, trad(TX_WIFI_MUTO), ssid);
             break;
         default:
-            snprintf(out, n, "%s: connection failed (reason %u)", ssid, (unsigned)s_motivo);
+            snprintf(out, n, trad(TX_WIFI_FALLITA), ssid, (unsigned)s_motivo);
             break;
     }
 }
@@ -266,14 +268,14 @@ static bool apriAp()
     Serial.println("[WIFI] opening the access point");
     WiFi.setAutoReconnect(false);
     if (!WiFi.mode(WIFI_STA)) {
-        setWifiStatusText("WiFi module not responding");
+        setWifiStatusText(trad(TX_WIFI_MODULO));
         return false;
     }
     WiFi.disconnect(false, false, 1000);
     eseguiScansione();                         /* list ready before the phone arrives */
     if (!WiFi.softAP(s_stato.apSsid, s_stato.apPassword)) {
         Serial.println("[WIFI] access point failed");
-        setWifiStatusText("WiFi access point failed");
+        setWifiStatusText(trad(TX_WIFI_AP_KO));
         WiFi.softAPdisconnect(true);
         return false;
     }
@@ -317,9 +319,9 @@ static void collegata()
 static void eseguiProva(const Credenziali &nuova)
 {
     char nome[33];
-    char testo[120];
+    char testo[sizeof(WifiStato::esito)];
     asciiFold(nuova.ssid, nome, sizeof(nome));
-    snprintf(testo, sizeof(testo), "Connecting to %s...", nome);
+    snprintf(testo, sizeof(testo), trad(TX_WIFI_PROVO), nome);
     setEsito(testo);
     vTaskDelay(pdMS_TO_TICKS(1000));           /* lets the reply reach the browser */
 
@@ -329,8 +331,8 @@ static void eseguiProva(const Credenziali &nuova)
         s_attuale = nuova;
         pubblicaRete();
         const IPAddress ip = WiFi.localIP();
-        snprintf(testo, sizeof(testo), "Connected to %s: http://%u.%u.%u.%u/%s", nome, ip[0], ip[1], ip[2], ip[3],
-                 salvata ? "" : " (NOT SAVED: memory error)");
+        snprintf(testo, sizeof(testo), trad(TX_WIFI_OK), nome, ip[0], ip[1], ip[2], ip[3],
+                 salvata ? "" : trad(TX_WIFI_NON_SALVATA));
         setEsito(testo);
     } else {
         testoErrore(nome, testo, sizeof(testo));
@@ -440,7 +442,7 @@ void wifiAvvia()
     if (s_attuale.ssid[0] != '\0') {
         WiFi.begin(s_attuale.ssid, s_attuale.password);
         Serial.printf("Connecting to %s\n", s_attuale.ssid);
-        setWifiStatusText("connecting WiFi...");
+        aggiornaStatoWifi();
         const uint32_t start = millis();
         while (WiFi.status() != WL_CONNECTED && millis() - start < 30000) {
             delay(500);
@@ -477,13 +479,13 @@ void wifiPaginaInUso() { s_usoMs = millis() | 1; }
 const char *wifiChiediProva(const String &ssid, const String &password)
 {
     const size_t np = password.length();
-    if (ssid.length() == 0 || ssid.length() > 32) return "Network name: 1 to 32 characters";
-    if (np != 0 && (np < 8 || np > 64)) return "Password: 8 to 64 characters, empty for an open network";
+    if (ssid.length() == 0 || ssid.length() > 32) return trad(TX_WIFI_E_NOME);
+    if (np != 0 && (np < 8 || np > 64)) return trad(TX_WIFI_E_PASS);
     wifiPaginaInUso();
     const char *errore = nullptr;
     blocca();
     if (s_stato.prova) {
-        errore = "Already connecting, wait a moment";
+        errore = trad(TX_WIFI_E_ATTESA);
     } else {
         memset(&s_richiesta, 0, sizeof(s_richiesta));
         memcpy(s_richiesta.ssid, ssid.c_str(), ssid.length());

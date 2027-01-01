@@ -6,7 +6,7 @@
  *            (the endpoint does not accept date ranges, only single days)
  *    live    today only, every 60 s, every 20 s if a match is
  *            in progress or about to start: compares the scores and reports goals
- *  Serie A standings every 30 minutes.
+ *  Standings of the league every 30 minutes.
  *
  *  As in the other projects, HTTPS goes through the plain HTTPClient: without
  *  a certificate the core calls setInsecure() by itself.
@@ -19,6 +19,7 @@
 #include "AppConfig.h"
 #include "Clients.h"
 #include "DataModel.h"
+#include "Etichette.h"
 #include "Notify.h"
 #include "Settings.h"
 #include "esp_heap_caps.h"
@@ -243,7 +244,7 @@ static bool leggiEvento(JsonObject e, Partita &m)
         if (casa) snprintf(idCasa, sizeof(idCasa), "%s", t["id"] | "");
         char nome[40];
         asciiFold(t["team"]["shortDisplayName"] | "?", nome, sizeof(nome));
-        const char *it = nomeItaliano(nome);
+        const char *it = nomeSquadra(nome);
         const int8_t gol = (m.stato == 'p' || m.stato == 'x') ? -1 : leggiGol(t["score"]);
         const int8_t rig = leggiGol(t["shootoutScore"]);
         if (casa) {
@@ -270,7 +271,7 @@ static bool leggiEvento(JsonObject e, Partita &m)
             snprintf(m.ultimoRosso, sizeof(m.ultimoRosso), "%s %s", chi[0] ? chi : (casa ? m.casa : m.ospite), min);
         }
         if (d["scoringPlay"] | false) {
-            const char *nota = (d["ownGoal"] | false) ? " (o.g.)" : ((d["penaltyKick"] | false) ? " (pen.)" : "");
+            const char *nota = (d["ownGoal"] | false) ? trad(TX_NOTA_AUT) : ((d["penaltyKick"] | false) ? trad(TX_NOTA_RIG) : "");
             snprintf(m.marcatore, sizeof(m.marcatore), "%s %s%s", chi[0] ? chi : "", min, nota);
         }
     }
@@ -336,46 +337,46 @@ static bool confronta(const Partita &vecchia, Partita &nuova, uint8_t c, bool no
         if (dopo > prima) {
             const char *chi = nuova.golCasa > vecchia.golCasa ? nuova.casa : nuova.ospite;
             if (nuova.marcatore[0]) {
-                notifySchermata(1, c), notifica(NOT_GOL, SND_GOL, "GOAL %s!  %s   %s %d-%d %s   %s",
+                notifySchermata(1, c), notifica(NOT_GOL, SND_GOL, trad(TX_A_GOL_CHI),
                          chi, nuova.marcatore, nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite,
-                         CALCIO_TAB[c]);
+                         compTab(c));
             } else {
-                notifySchermata(1, c), notifica(NOT_GOL, SND_GOL, "GOAL %s!   %s %d-%d %s   %s   %s",
+                notifySchermata(1, c), notifica(NOT_GOL, SND_GOL, trad(TX_A_GOL),
                          chi, nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite,
-                         nuova.minuto, CALCIO_TAB[c]);
+                         tradStato(nuova.minuto), compTab(c));
             }
         } else {
-            notifySchermata(1, c), notifica(NOT_INFO, SND_MINER_DOWN, "Goal disallowed:  %s %d-%d %s   %s",
-                     nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite, CALCIO_TAB[c]);
+            notifySchermata(1, c), notifica(NOT_INFO, SND_MINER_DOWN, trad(TX_A_ANNULLATO),
+                     nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite, compTab(c));
         }
     }
     /* red card (only with the match in progress, not red cards after the final whistle) */
     if (vecchia.stato == 'i' && nuova.stato == 'i' && imp().avvisiRossi &&
         nuova.rossiCasa + nuova.rossiOspite > vecchia.rossiCasa + vecchia.rossiOspite) {
         const char *squadra = nuova.rossiCasa > vecchia.rossiCasa ? nuova.casa : nuova.ospite;
-        notifySchermata(1, c), notifica(NOT_F1, SND_ESPULSIONE, "SENT OFF  %s (%s)   %s %d-%d %s   %s",
+        notifySchermata(1, c), notifica(NOT_F1, SND_ESPULSIONE, trad(TX_A_ROSSO),
                  nuova.ultimoRosso, squadra, nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite,
-                 CALCIO_TAB[c]);
+                 compTab(c));
     }
     if (vecchia.stato == 'p' && nuova.stato == 'i') {
-        notifySchermata(1, c), notifica(NOT_INFO, SND_FISCHIO_INIZIO, "Kick-off:  %s - %s   %s",
-                 nuova.casa, nuova.ospite, CALCIO_TAB[c]);
+        notifySchermata(1, c), notifica(NOT_INFO, SND_FISCHIO_INIZIO, trad(TX_A_INIZIO),
+                 nuova.casa, nuova.ospite, compTab(c));
     }
     /* half time and restart: ESPN puts "HALFTIME" in the status, here it becomes "HT" */
     if (vecchia.stato == 'i' && nuova.stato == 'i') {
         const bool eraInt = strcmp(vecchia.minuto, "HT") == 0;
         const bool eInt   = strcmp(nuova.minuto, "HT") == 0;
         if (!eraInt && eInt && noto) {
-            notifySchermata(1, c), notifica(NOT_INFO, SND_FISCHIO_INTERVALLO, "Half time:  %s %d-%d %s   %s",
-                     nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite, CALCIO_TAB[c]);
+            notifySchermata(1, c), notifica(NOT_INFO, SND_FISCHIO_INTERVALLO, trad(TX_A_INTERVALLO),
+                     nuova.casa, nuova.golCasa, nuova.golOspite, nuova.ospite, compTab(c));
         } else if (eraInt && !eInt) {
-            notifySchermata(1, c), notifica(NOT_INFO, SND_FISCHIO_INIZIO, "Second half under way:  %s - %s   %s",
-                     nuova.casa, nuova.ospite, CALCIO_TAB[c]);
+            notifySchermata(1, c), notifica(NOT_INFO, SND_FISCHIO_INIZIO, trad(TX_A_RIPRESA),
+                     nuova.casa, nuova.ospite, compTab(c));
         }
     }
     if (vecchia.stato == 'i' && nuova.stato == 'f' && noto) {
-        notifySchermata(1, c), notifica(NOT_OK, SND_FISCHIO_FINE, "Full time:  %s %d-%d %s   %s", nuova.casa, nuova.golCasa,
-                 nuova.golOspite, nuova.ospite, CALCIO_TAB[c]);
+        notifySchermata(1, c), notifica(NOT_OK, SND_FISCHIO_FINE, trad(TX_A_FINE), nuova.casa, nuova.golCasa,
+                 nuova.golOspite, nuova.ospite, compTab(c));
     }
     return cambiata;
 }
@@ -526,12 +527,31 @@ static void pollLive(uint8_t c)
 }
 
 /* ---------------------------------------------------------------------------
- *  Serie A standings
+ *  Standings of the league
  * ------------------------------------------------------------------------- */
+/* ESPN note of a row -> zone: "Champions League", "Europa League qualifying",
+ * "Relegation play-off"... Each country has its own, so they are not fixed here */
+static char zonaDaNota(const char *d)
+{
+    char low[64];
+    size_t i = 0;
+    for (; d[i] && i + 1 < sizeof(low); ++i) low[i] = (char)tolower((unsigned char)d[i]);
+    low[i] = 0;
+    if (low[0] == 0)                 return 0;
+    if (strstr(low, "relegat"))      return strstr(low, "play") ? 'P' : 'R';
+    /* leagues that split after the first phase (Belgium, Austria, Greece) */
+    if (strstr(low, "championship")) return 'C';
+    if (strstr(low, "european"))     return 'K';
+    if (strstr(low, "conference"))   return 'K';
+    if (strstr(low, "europa"))       return 'E';
+    if (strstr(low, "champions"))    return 'C';
+    return 0;
+}
+
 static bool pollClassifica()
 {
     String body;
-    const int code = httpGet(String(BASE_STD) + "ita.1/standings", body);
+    const int code = httpGet(String(BASE_STD) + LEGA_SLUG + "/standings", body);
     if (code != HTTP_CODE_OK) {
         Serial.printf("[FOOTBALL] standings HTTP %d\n", code);
         return false;
@@ -542,6 +562,7 @@ static bool pollClassifica()
     en["team"]["shortDisplayName"] = true;
     en["stats"][0]["name"]  = true;
     en["stats"][0]["value"] = true;
+    en["note"]["description"] = true;
 
     JsonDocument doc(PSRAM_JSON);
     if (deserializeJson(doc, body, DeserializationOption::Filter(filtro), DeserializationOption::NestingLimit(40))) return false;
@@ -549,24 +570,31 @@ static bool pollClassifica()
 
     Classifica cl;
     memset(&cl, 0, sizeof(cl));
-    for (JsonObject e : doc["children"][0]["standings"]["entries"].as<JsonArray>()) {
-        if (cl.n >= 24) break;
-        RigaClassifica &r = cl.r[cl.n];
-        char nome[40];
-        asciiFold(e["team"]["shortDisplayName"] | "?", nome, sizeof(nome));
-        snprintf(r.squadra, sizeof(r.squadra), "%s", nomeItaliano(nome));
-        for (JsonObject s : e["stats"].as<JsonArray>()) {
-            const char *k = s["name"] | "";
-            const float v = s["value"] | 0.0f;
-            if (strcmp(k, "rank") == 0)                   r.pos = (uint8_t)v;
-            else if (strcmp(k, "gamesPlayed") == 0)       r.g   = (uint8_t)v;
-            else if (strcmp(k, "wins") == 0)              r.v   = (uint8_t)v;
-            else if (strcmp(k, "ties") == 0)              r.n   = (uint8_t)v;
-            else if (strcmp(k, "losses") == 0)            r.p   = (uint8_t)v;
-            else if (strcmp(k, "pointDifferential") == 0) r.dr  = (int16_t)v;
-            else if (strcmp(k, "points") == 0)            r.pt  = (int16_t)v;
+    /* One group normally. After the split the league has two or three, best first,
+     * each ranked from 1: they are put one below the other. */
+    for (JsonObject gruppo : doc["children"].as<JsonArray>()) {
+        const uint8_t base = cl.n;
+        for (JsonObject e : gruppo["standings"]["entries"].as<JsonArray>()) {
+            if (cl.n >= 24) break;
+            RigaClassifica &r = cl.r[cl.n];
+            char nome[40];
+            asciiFold(e["team"]["shortDisplayName"] | "?", nome, sizeof(nome));
+            snprintf(r.squadra, sizeof(r.squadra), "%s", nomeSquadra(nome));
+            r.zona = zonaDaNota(e["note"]["description"] | "");
+            if (r.zona != 0) cl.zone = true;
+            for (JsonObject s : e["stats"].as<JsonArray>()) {
+                const char *k = s["name"] | "";
+                const float v = s["value"] | 0.0f;
+                if (strcmp(k, "rank") == 0)                   r.pos = (uint8_t)(base + v);
+                else if (strcmp(k, "gamesPlayed") == 0)       r.g   = (uint8_t)v;
+                else if (strcmp(k, "wins") == 0)              r.v   = (uint8_t)v;
+                else if (strcmp(k, "ties") == 0)              r.n   = (uint8_t)v;
+                else if (strcmp(k, "losses") == 0)            r.p   = (uint8_t)v;
+                else if (strcmp(k, "pointDifferential") == 0) r.dr  = (int16_t)v;
+                else if (strcmp(k, "points") == 0)            r.pt  = (int16_t)v;
+            }
+            cl.n++;
         }
-        cl.n++;
     }
     if (cl.n == 0) return false;
 
@@ -580,11 +608,11 @@ static bool pollClassifica()
     cl.ok = true;
 
     if (dataLock(1000)) {
-        cl.versione = g_classSerieA.versione + 1;
-        g_classSerieA = cl;
+        cl.versione = g_classCampionato.versione + 1;
+        g_classCampionato = cl;
         dataUnlock();
     }
-    Serial.printf("[FOOTBALL] Serie A standings: %u teams\n", cl.n);
+    Serial.printf("[FOOTBALL] %s standings: %u teams\n", LEGA_SLUG, cl.n);
     return true;
 }
 
@@ -593,19 +621,19 @@ static bool pollClassifica()
  * ------------------------------------------------------------------------- */
 static DettaglioPartita *s_det = nullptr;      /* working copy in PSRAM */
 
-struct NomeStat { const char *espn; const char *it; bool percentuale; };
+struct NomeStat { const char *espn; Testo nome; bool percentuale; };
 static const NomeStat STAT[] = {
-    { "possessionPct",   "Possession",       true  },
-    { "totalShots",      "Shots",            false },
-    { "shotsOnTarget",   "Shots on target",  false },
-    { "wonCorners",      "Corners",          false },
-    { "foulsCommitted",  "Fouls",            false },
-    { "yellowCards",     "Yellow cards",     false },
-    { "redCards",        "Red cards",        false },
-    { "offsides",        "Offsides",         false },
-    { "saves",           "Saves",            false },
-    { "totalPasses",     "Passes",           false },
-    { "passPct",         "Pass accuracy",    true  },
+    { "possessionPct",   TX_ST_POSSESSO, true  },
+    { "totalShots",      TX_ST_TIRI, false },
+    { "shotsOnTarget",   TX_ST_PORTA, false },
+    { "wonCorners",      TX_ST_ANGOLI, false },
+    { "foulsCommitted",  TX_ST_FALLI, false },
+    { "yellowCards",     TX_ST_GIALLI, false },
+    { "redCards",        TX_ST_ROSSI, false },
+    { "offsides",        TX_ST_FUORIGIOCO, false },
+    { "saves",           TX_ST_PARATE, false },
+    { "totalPasses",     TX_ST_PASSAGGI, false },
+    { "passPct",         TX_ST_PRECISIONE, true  },
 };
 
 static void nomeBreve(const char *in, char *out, size_t n)
@@ -686,10 +714,10 @@ static bool pollDettaglio(uint8_t c, const char *id)
                 const int8_t gol = d.stato == 'p' ? -1 : leggiGol(t["score"]);
                 if (casa) {
                     snprintf(idCasa, sizeof(idCasa), "%s", t["team"]["id"] | "");
-                    snprintf(d.casa, sizeof(d.casa), "%s", nomeItaliano(nome));
+                    snprintf(d.casa, sizeof(d.casa), "%s", nomeSquadra(nome));
                     d.golCasa = gol;
                 } else {
-                    snprintf(d.ospite, sizeof(d.ospite), "%s", nomeItaliano(nome));
+                    snprintf(d.ospite, sizeof(d.ospite), "%s", nomeSquadra(nome));
                     d.golOspite = gol;
                 }
             }
@@ -726,7 +754,7 @@ static bool pollDettaglio(uint8_t c, const char *id)
                 for (JsonObject x : so["statistics"].as<JsonArray>()) if (strcmp(x["name"] | "", s.espn) == 0) vo = x["displayValue"].as<const char *>();
                 if (vc == nullptr && vo == nullptr) continue;
                 const uint8_t i = d.nStat++;
-                snprintf(d.statNome[i], sizeof(d.statNome[i]), "%s", s.it);
+                snprintf(d.statNome[i], sizeof(d.statNome[i]), "%s", trad(s.nome));
                 if (s.percentuale) {
                     /* "38.1" -> "38%", "0.7" -> "70%" */
                     float a = vc ? atof(vc) : 0, bb = vo ? atof(vo) : 0;
