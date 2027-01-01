@@ -58,8 +58,6 @@ To change network later, open `http://sport-p4.local`. If the saved network does
 
 ⚠️ Use the Espressif esp32 core 3.3.x: the display library does not build with core 4.0.
 
-ℹ️ This version compiles with core 3.3.12 but has not been tested on the board yet.
-
 ## License
 
 Code: [MIT](LICENSE) · guides, diagrams and images: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
