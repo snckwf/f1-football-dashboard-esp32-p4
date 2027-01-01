@@ -19,13 +19,12 @@ env:
   ARDUINO_CLI_VERSION: "1.6.1"
   # Stay on 3.3.x: ESP32_Display_Panel 1.0.4 does not build with core 4.0.
   ESP32_CORE: "3.3.12"
-  # esp-lib-utils 0.3.0 matches esp_utils_conf.h (file version 1.5.0).
-  # Display_Panel declares <0.3.0, so the libraries are installed with --no-deps.
+  # Display_Panel 1.0.4 needs ESP32_IO_Expander 1.x and esp-lib-utils 0.2.x.
   LIBRARIES: >-
     ESP32_Display_Panel@1.0.4
     ESP32_IO_Expander@1.1.1
-    esp-lib-utils@0.3.0
-    lvgl@9.5.0
+    esp-lib-utils@0.2.3
+    lvgl@9.6.1
     ArduinoJson@7.4.3
   # Same board options as the connection guide
   FQBN: "esp32:esp32:esp32p4:ChipVariant=prev3,PSRAM=enabled,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,USBMode=hwcdc"
@@ -59,7 +58,7 @@ jobs:
       - name: Install the libraries
         run: |
           arduino-cli lib update-index
-          arduino-cli lib install --no-deps $LIBRARIES
+          arduino-cli lib install $LIBRARIES
           arduino-cli core list
           arduino-cli lib list
 
