@@ -310,6 +310,8 @@ static void tickCb(lv_timer_t *t)
         }
     }
 
+    if (uiWifiUpdate(g_screen)) boardResetScreenTimeout();
+
     /* with the screen off there is no need to redraw anything */
     static bool eraAcceso = true;
     const bool acceso = boardIsScreenOn();

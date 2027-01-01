@@ -12,7 +12,10 @@
  *  No API key, no account.
  *
  *  Configuration from the browser: http://sport-p4.local (volume, brightness,
- *  standby, alerts, competitions shown).
+ *  standby, alerts, competitions shown, WiFi network).
+ *
+ *  WiFi: with no network set the board opens its own access point and shows
+ *  on the display how to join it and choose the network from a phone.
  *
  *  The hardware layer (BoardLvgl + Audio + lv_conf + the two panel conf
  *  files) is taken unchanged from bitaxe_dashboard_p4 / meteo_p4.
@@ -28,8 +31,6 @@
  *  Partition Scheme "16M Flash (3MB APP/9.9MB FATFS)".
  * ========================================================================== */
 #include <Arduino.h>
-#include <WiFi.h>
-#include <time.h>
 #include "esp_heap_caps.h"
 
 #include "AppConfig.h"
@@ -40,68 +41,7 @@
 #include "Notify.h"
 #include "Ui.h"
 #include "Settings.h"
-
-/* The RSSI goes through an RPC call to the C6 (ESP-Hosted): if the C6 is
- * busy the reply is late and the call blocks for seconds. So it is read
- * rarely and the last value is kept. */
-static void aggiornaStatoWifi()
-{
-    static int8_t   rssi = 0;
-    static uint32_t ultimoRssi = 0;
-    char text[80];
-    if (WiFi.status() == WL_CONNECTED) {
-        if (ultimoRssi == 0 || millis() - ultimoRssi >= 60000) {
-            rssi = (int8_t)WiFi.RSSI();
-            ultimoRssi = millis() | 1;
-        }
-        const IPAddress ip = WiFi.localIP();
-        if (rssi != 0) snprintf(text, sizeof(text), "%s  %u.%u.%u.%u  %d dBm", WIFI_SSID, ip[0], ip[1], ip[2], ip[3], rssi);
-        else           snprintf(text, sizeof(text), "%s  %u.%u.%u.%u", WIFI_SSID, ip[0], ip[1], ip[2], ip[3]);
-    } else {
-        snprintf(text, sizeof(text), "connecting to %s", WIFI_SSID);
-    }
-    setWifiStatusText(text);
-}
-
-static void connettiWifi()
-{
-    WiFi.mode(WIFI_STA);
-    WiFi.setSleep(false);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-    Serial.printf("Connecting to %s\n", WIFI_SSID);
-    const uint32_t start = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - start < 30000) {
-        setWifiStatusText("connecting WiFi...");
-        delay(500);
-        Serial.print('.');
-    }
-    Serial.println();
-    aggiornaStatoWifi();
-    Serial.printf("WiFi: %s\n", getWifiStatusText());
-
-    /* local time with automatic daylight saving (also needed for the ESPN dates) */
-    configTzTime(TZ_ITALIA, "it.pool.ntp.org", "pool.ntp.org", "time.google.com");
-    if (WiFi.status() == WL_CONNECTED) {
-        struct tm t;
-        for (uint8_t i = 0; i < 20 && !getLocalTime(&t, 500); ++i) delay(100);
-    }
-}
-
-/* keeps an eye on the WiFi and updates the text in the header */
-static void wifiTask(void *arg)
-{
-    (void)arg;
-    while (true) {
-        aggiornaStatoWifi();
-        if (WiFi.status() != WL_CONNECTED) {
-            WiFi.reconnect();
-            vTaskDelay(pdMS_TO_TICKS(5000));
-            continue;
-        }
-        vTaskDelay(pdMS_TO_TICKS(3000));
-    }
-}
+#include "WifiSetup.h"
 
 void setup()
 {
@@ -137,9 +77,8 @@ void setup()
 
     impostazioniApplica();       /* saved brightness and standby */
 
-    connettiWifi();
+    wifiAvvia();                 /* saved network, or access point to choose it */
 
-    xTaskCreatePinnedToCore(wifiTask,   "wifi",   4096,  nullptr, 1, nullptr, 0);
     xTaskCreatePinnedToCore(calcioTask, "calcio", 16384, nullptr, 1, nullptr, 0);
     xTaskCreatePinnedToCore(f1Task,     "f1",     12288, nullptr, 1, nullptr, 0);
     /* 32 KB: WebSocket TLS + HTTPS download of the circuit outline */
