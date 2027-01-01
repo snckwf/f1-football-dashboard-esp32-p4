@@ -8,6 +8,12 @@ A 7-inch touch screen for your desk with **live Formula 1** timing, standings an
 
 Parts list, costs, 3D printed parts, assembly guide and settings are all there, in one complete download.
 
+## 💻 Source code
+
+The Arduino sketch is in [`sport_p4`](sport_p4): open `sport_p4/sport_p4.ino`. Every change is compiled by [GitHub Actions](.github/workflows/build.yml), which also lists the exact core, library versions and board options.
+
+[![Build sketch](https://github.com/snckwf/f1-football-dashboard-esp32-p4/actions/workflows/build.yml/badge.svg)](https://github.com/snckwf/f1-football-dashboard-esp32-p4/actions/workflows/build.yml)
+
 ## 📦 Download the electronics
 
 **[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (0.3 MB): the Arduino sketch (26 files, LVGL 9), the connection diagram and the connection guide (PDF).
