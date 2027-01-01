@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write one complete sketch for each country, ready to download.
+"""Write one complete sketch for each country (two for Belgium), ready to download.
 
 The sketches are the same except for three files:
     Paese.h    league and time zone        from COUNTRIES below
@@ -41,7 +41,8 @@ COUNTRIES = [
     ("portugal", "Portugal, Primeira Liga", "Portugal", "por.1", "1.ª LIGA", "Primeira Liga", "pt",
      "WET0WEST,M3.5.0/1,M10.5.0"),
     ("netherlands", "Netherlands, Eredivisie", "Nederland", "ned.1", "EREDIVISIE", "Eredivisie", "nl", CET),
-    ("belgium", "Belgium, Pro League", "België", "bel.1", "PRO LEAGUE", "Belgian Pro League", "nl", CET),
+    ("belgium", "Belgium (Dutch), Pro League", "België", "bel.1", "PRO LEAGUE", "Belgian Pro League", "nl", CET),
+    ("belgium_french", "Belgium (French), Pro League", "Belgique", "bel.1", "PRO LEAGUE", "Belgian Pro League", "fr", CET),
     ("turkey", "Turkey, Süper Lig", "Türkiye", "tur.1", "SÜPER LİG", "Süper Lig", "tr", "<+03>-3"),
     ("scotland", "Scotland, Premiership", "Scotland", "sco.1", "PREMIERSHIP", "Scottish Premiership", "en", UK),
     ("austria", "Austria, Bundesliga", "Österreich", "aut.1", "BUNDESLIGA", "Österreichische Bundesliga", "de", CET),

@@ -22,6 +22,7 @@ One complete Arduino sketch for each country, already set with its **league**, *
 | 🇵🇹 Portugal | Primeira Liga | Portuguese | [sport_p4_portugal.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_portugal.zip) |
 | 🇳🇱 Netherlands | Eredivisie | Dutch | [sport_p4_netherlands.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_netherlands.zip) |
 | 🇧🇪 Belgium | Pro League | Dutch | [sport_p4_belgium.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_belgium.zip) |
+| 🇧🇪 Belgium | Pro League | French | [sport_p4_belgium_french.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_belgium_french.zip) |
 | 🇹🇷 Turkey | Süper Lig | Turkish | [sport_p4_turkey.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_turkey.zip) |
 | 🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland | Premiership | English | [sport_p4_scotland.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_scotland.zip) |
 | 🇦🇹 Austria | Bundesliga | German | [sport_p4_austria.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_austria.zip) |
