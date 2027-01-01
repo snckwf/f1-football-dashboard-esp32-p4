@@ -91,6 +91,10 @@ void uiCalcioStato(char *out, size_t n);
 /* closes the match detail card, if open */
 void uiCalcioChiudiDettaglio();
 
+/* WiFi setup screen, above the pages while the access point is open.
+ * true if it has just opened (the display must wake up) */
+bool uiWifiUpdate(lv_obj_t *schermo);
+
 /* ---- framework -------------------------------------------------------------- */
 void uiCreate();
 void uiSetTouchDebug(const char *text);

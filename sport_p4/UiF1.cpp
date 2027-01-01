@@ -5,7 +5,7 @@
  *  no LVGL object is recreated while running.
  * ========================================================================== */
 #include "Ui.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "BoardLvgl.h"
 #include "esp_heap_caps.h"
 #include <Preferences.h>

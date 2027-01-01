@@ -4,11 +4,9 @@
 #include "AppConfig.h"
 #include "Audio.h"
 #include "BoardLvgl.h"
-#include "Lingue.h"
 
 static Impostazioni g_imp = {
     AUDIO_VOLUME, 100, (uint16_t)(SCREEN_TIMEOUT_MS / 60000), true, true, true, true, 0x3F,
-    PAESE_PREDEFINITO, LINGUA_AUTO,
 };
 
 Impostazioni &imp() { return g_imp; }
@@ -30,14 +28,9 @@ void impostazioniCarica()
         g_imp.avvisiF1     = p.getBool("avvF1", g_imp.avvisiF1);
         g_imp.avvisiRossi  = p.getBool("avvRossi", g_imp.avvisiRossi);
         g_imp.compAttive   = p.getUChar("comp", g_imp.compAttive);
-        if (p.isKey("paese")) p.getString("paese", g_imp.paese, sizeof(g_imp.paese));
-        g_imp.lingua       = p.getUChar("lingua", g_imp.lingua);
         p.end();
     }
     if ((g_imp.compAttive & 0x3F) == 0) g_imp.compAttive = 0x3F;   /* at least one */
-    if (trovaPaese(g_imp.paese) < 0) snprintf(g_imp.paese, sizeof(g_imp.paese), "%s", PAESE_PREDEFINITO);
-    if (g_imp.lingua >= N_LINGUE) g_imp.lingua = LINGUA_AUTO;
-    lingueBegin(g_imp.paese, g_imp.lingua);
     if (g_imp.volume > 100) g_imp.volume = 100;
     if (g_imp.luminosita < 5 || g_imp.luminosita > 100) g_imp.luminosita = 100;
     Serial.printf("[SETTINGS] volume %u, brightness %u%%, standby %u min, sounds %d, comp 0x%02X\n",
@@ -56,8 +49,6 @@ void impostazioniSalva()
     p.putBool("avvF1", g_imp.avvisiF1);
     p.putBool("avvRossi", g_imp.avvisiRossi);
     p.putUChar("comp", g_imp.compAttive);
-    p.putString("paese", g_imp.paese);
-    p.putUChar("lingua", g_imp.lingua);
     p.end();
 }
 

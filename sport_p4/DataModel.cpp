@@ -1,6 +1,6 @@
 #include "DataModel.h"
 
-#include "Lingue.h"
+#include "Etichette.h"
 #include "Nazioni.h"
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
@@ -192,10 +192,9 @@ long parseOffset(const char *s)
 void fmtGiorno(time_t t, char *out, size_t n)
 {
     static const Testo gg[7] = { TX_DOM, TX_LUN, TX_MAR, TX_MER, TX_GIO, TX_VEN, TX_SAB };
-    const char sep = lingua() == L_DE || lingua() == L_TR ? '.' : (lingua() == L_NL ? '-' : '/');
     struct tm lt;
     localtime_r(&t, &lt);
-    snprintf(out, n, "%s %02d%c%02d", trad(gg[lt.tm_wday % 7]), lt.tm_mday, sep, lt.tm_mon + 1);
+    snprintf(out, n, "%s %02d%c%02d", trad(gg[lt.tm_wday % 7]), lt.tm_mday, SEPARATORE_DATA, lt.tm_mon + 1);
 }
 
 void fmtOra(time_t t, char *out, size_t n)
@@ -242,7 +241,7 @@ static const NomeClub CLUB[] = {
 const char *nomeSquadra(const char *eng)
 {
     if (eng == nullptr) return "";
-    for (const auto &n : NAZIONI) if (strcmp(eng, n.espn) == 0) return n.n[lingua()];
+    for (const auto &n : NAZIONI) if (strcmp(eng, n.espn) == 0) return n.nome;
     for (const auto &c : CLUB)    if (strcmp(eng, c.espn) == 0) return c.breve;
     return eng;
 }

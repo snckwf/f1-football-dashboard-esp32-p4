@@ -4,7 +4,7 @@
 #include <time.h>
 
 #include "BoardLvgl.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "Notify.h"
 #include "Settings.h"
 #include "Ui.h"
@@ -313,6 +313,8 @@ static void tickCb(lv_timer_t *t)
         }
     }
 
+    if (uiWifiUpdate(g_screen)) boardResetScreenTimeout();
+
     /* with the screen off there is no need to redraw anything */
     static bool eraAcceso = true;
     const bool acceso = boardIsScreenOn();
@@ -383,6 +385,14 @@ static lv_obj_t *fascia(lv_coord_t y, lv_coord_t h, lv_color_t bg)
     return o;
 }
 
+/* letters of a UTF-8 text: the accented ones take more bytes */
+static uint8_t lettere(const char *s)
+{
+    uint8_t n = 0;
+    for (; *s; ++s) if (((uint8_t)*s & 0xC0) != 0x80) ++n;
+    return n;
+}
+
 static lv_obj_t *bottone(lv_obj_t *parent, lv_coord_t x, lv_coord_t w, const char *txt,
                          const lv_font_t *font, lv_event_cb_t cb, uintptr_t dato, lv_obj_t **outLbl)
 {
@@ -450,7 +460,7 @@ void uiCreate()
     /* ---- tab bar ---- */
     lv_obj_t *bar = fascia(UI_TABBAR_Y, UI_TABBAR_H, C_BG);
     g_btnF1  = bottone(bar, UI_MAIN_F1_X,  UI_MAIN_F1_W,  "F1",     &uiFont24, mainEventCb, 0, &g_lblF1);
-    g_btnCal = bottone(bar, UI_MAIN_CAL_X, UI_MAIN_CAL_W, trad(TX_CALCIO), lingua() == L_EL ? &uiFont18 : &uiFont20, mainEventCb, 1, &g_lblCal);
+    g_btnCal = bottone(bar, UI_MAIN_CAL_X, UI_MAIN_CAL_W, trad(TX_CALCIO), lettere(trad(TX_CALCIO)) > 8 ? &uiFont18 : &uiFont20, mainEventCb, 1, &g_lblCal);
     lv_obj_t *sep = uiBox(bar, UI_SUB_X0 - 8, 10, 2, UI_TAB_H - 8, C_BORDER);
     (void)sep;
     for (uint8_t i = 0; i < UI_SUB_MAX; ++i) {

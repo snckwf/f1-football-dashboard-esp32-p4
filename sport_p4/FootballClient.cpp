@@ -19,7 +19,7 @@
 #include "AppConfig.h"
 #include "Clients.h"
 #include "DataModel.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "Notify.h"
 #include "Settings.h"
 #include "esp_heap_caps.h"
@@ -403,7 +403,7 @@ static bool pollLista(uint8_t c)
     for (int d = -CALCIO_GIORNI_PRIMA; d <= CALCIO_GIORNI_DOPO; ++d) {
         char giorno[12];
         giornoEspn(ora + (time_t)d * 86400, giorno, sizeof(giorno));
-        String url = String(BASE_SB) + compSlug(c) + "/scoreboard?dates=" + giorno;
+        String url = String(BASE_SB) + CALCIO_SLUG[c] + "/scoreboard?dates=" + giorno;
         ultimoCodice = httpGet(url, body);
         if (ultimoCodice == HTTP_CODE_OK && parseScoreboard(body, s_tmp, n)) risposta = true;
         body = "";
@@ -413,7 +413,7 @@ static bool pollLista(uint8_t c)
     bool ripiego = false;
     if (risposta && n == 0) {
         /* empty window: "current" matchday according to ESPN (often the last one played) */
-        String url = String(BASE_SB) + compSlug(c) + "/scoreboard";
+        String url = String(BASE_SB) + CALCIO_SLUG[c] + "/scoreboard";
         ultimoCodice = httpGet(url, body);
         /* if this fails keep the previous list and retry soon: an empty list is not a valid result */
         risposta = ultimoCodice == HTTP_CODE_OK && parseScoreboard(body, s_tmp, n);
@@ -427,7 +427,7 @@ static bool pollLista(uint8_t c)
             g_comp[c].versione++;
             dataUnlock();
         }
-        Serial.printf("[FOOTBALL] %s list FAILED (%d)\n", compSlug(c), ultimoCodice);
+        Serial.printf("[FOOTBALL] %s list FAILED (%d)\n", CALCIO_SLUG[c], ultimoCodice);
         return false;
     }
 
@@ -453,7 +453,7 @@ static bool pollLista(uint8_t c)
         cp.versione++;
         dataUnlock();
     }
-    Serial.printf("[FOOTBALL] %s: %u matches%s\n", compSlug(c), n, ripiego ? " (fallback)" : "");
+    Serial.printf("[FOOTBALL] %s: %u matches%s\n", CALCIO_SLUG[c], n, ripiego ? " (fallback)" : "");
     return true;
 }
 
@@ -489,13 +489,13 @@ static void pollLive(uint8_t c)
     char giorno[12];
 
     giornoEspn(ora, giorno, sizeof(giorno));
-    String url = String(BASE_SB) + compSlug(c) + "/scoreboard?dates=" + giorno;
+    String url = String(BASE_SB) + CALCIO_SLUG[c] + "/scoreboard?dates=" + giorno;
     if (httpGet(url, body) == HTTP_CODE_OK) parseScoreboard(body, s_tmp, n);
 
     /* at night (World Cup in America) the match may be on the previous day */
     if (lt.tm_hour < 8) {
         giornoEspn(ora - 86400, giorno, sizeof(giorno));
-        url = String(BASE_SB) + compSlug(c) + "/scoreboard?dates=" + giorno;
+        url = String(BASE_SB) + CALCIO_SLUG[c] + "/scoreboard?dates=" + giorno;
         if (httpGet(url, body) == HTTP_CODE_OK) parseScoreboard(body, s_tmp, n);
     }
     body = "";
@@ -551,7 +551,7 @@ static char zonaDaNota(const char *d)
 static bool pollClassifica()
 {
     String body;
-    const int code = httpGet(String(BASE_STD) + paese().slug + "/standings", body);
+    const int code = httpGet(String(BASE_STD) + LEGA_SLUG + "/standings", body);
     if (code != HTTP_CODE_OK) {
         Serial.printf("[FOOTBALL] standings HTTP %d\n", code);
         return false;
@@ -612,7 +612,7 @@ static bool pollClassifica()
         g_classCampionato = cl;
         dataUnlock();
     }
-    Serial.printf("[FOOTBALL] %s standings: %u teams\n", paese().slug, cl.n);
+    Serial.printf("[FOOTBALL] %s standings: %u teams\n", LEGA_SLUG, cl.n);
     return true;
 }
 
@@ -646,7 +646,7 @@ static void nomeBreve(const char *in, char *out, size_t n)
 static bool pollDettaglio(uint8_t c, const char *id)
 {
     String body;
-    const String url = String(BASE_SB) + compSlug(c) + "/summary?event=" + id;
+    const String url = String(BASE_SB) + CALCIO_SLUG[c] + "/summary?event=" + id;
     const int code = httpGet(url, body);
     DettaglioPartita &d = *s_det;
     memset(&d, 0, sizeof(d));

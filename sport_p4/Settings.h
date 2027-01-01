@@ -15,8 +15,6 @@ struct Impostazioni {
     bool     avvisiF1;      /* banner + sound for F1 events                 */
     bool     avvisiRossi;   /* alert for red cards                          */
     uint8_t  compAttive;    /* bits 0..5 = competitions shown               */
-    char     paese[4];      /* code of the country, see PAESI in Lingue.cpp  */
-    uint8_t  lingua;        /* Lingua, or LINGUA_AUTO = the one of the country */
 };
 
 /* loads from NVS and applies volume, brightness and standby */

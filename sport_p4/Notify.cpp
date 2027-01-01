@@ -3,7 +3,7 @@
 #include <Preferences.h>
 #include <stdarg.h>
 #include "AppConfig.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "Settings.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"

@@ -7,10 +7,14 @@
  *    POST /api/imposta  key=value&...  (salva=1 to write to NVS)
  *    POST /api/prova    s=gol|rosso|inizio|intervallo|fine|passaggio|partenza|tutti
  *    POST /api/riavvia  (reboot)
+ *    GET  /api/wifi     WiFi state and networks found (never the password)
+ *    POST /api/wifi     ssid=...&pass=...  tries the network, saves it if it works
+ *    POST /api/wifi/scan
  *
  *  The sliders send the values while you move them (salva=0, immediate effect)
  *  and save them when you release them (salva=1): no continuous NVS writes.
  * ========================================================================== */
+#include <ArduinoJson.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -19,9 +23,10 @@
 #include "Audio.h"
 #include "BoardLvgl.h"
 #include "DataModel.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "Settings.h"
 #include "Notify.h"
+#include "WifiSetup.h"
 #include "esp_heap_caps.h"
 
 static WebServer s_server(80);
@@ -42,56 +47,64 @@ section{background:var(--card);border:1px solid var(--bor);border-radius:12px;pa
 .riga:first-of-type{border-top:0}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .val{min-width:48px;text-align:right;font-variant-numeric:tabular-nums;color:var(--acc);font-weight:600}
-select{min-width:0;max-width:100%;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bor);background:var(--card);color:var(--ink)}
+select,input[type=text],input[type=password]{min-width:0;max-width:100%;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bor);background:var(--card);color:var(--ink)}
 .sw{position:relative;width:46px;height:26px;flex:none}.sw input{opacity:0;width:0;height:0}
 .sw span{position:absolute;inset:0;background:var(--bor);border-radius:26px;transition:.2s;cursor:pointer}
 .sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .sw input:checked+span{background:var(--acc)}.sw input:checked+span:before{transform:translateX(20px)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.grid label{overflow-wrap:anywhere;display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--bor);border-radius:8px;cursor:pointer}
+.grid label{overflow-wrap:anywhere;hyphens:auto;display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--bor);border-radius:8px;cursor:pointer}
 .grid input{flex:none;accent-color:var(--acc);width:18px;height:18px}
 button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--bor);background:var(--card);color:var(--ink);cursor:pointer}
 a{color:var(--acc)}button:hover{border-color:var(--acc)}.btns{display:flex;flex-wrap:wrap;gap:8px}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{color:var(--mut)}dd{margin:0}
+[hidden]{display:none!important}#wifi input[type=text],#wifi input[type=password]{flex:1;min-width:0;max-width:340px}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:.3s}
 </style></head><body><main>
-<h1>Sport P4</h1><p class="sub" data-t="W_SOTTO">Formula 1 and football on the ESP32-P4 display: settings</p>
+<h1>Sport P4</h1><p class="sub" data-t="W_SOTTO"></p>
 
-<section><h2 data-t="W_PAESE">League and language</h2>
-<div class="riga"><span data-t="W_CAMPIONATO">League</span><select id="paese"></select></div>
-<div class="riga"><span data-t="W_LINGUA">Language</span><select id="lingua"></select></div>
-<div class="btns" style="margin:8px 0 12px"><button id="applica" data-t="W_APPLICA">Save and restart</button></div>
-<p class="sub" style="margin:0"><span data-t="W_RICHIESTA">Is your league missing?</span>
-<a id="richiesta" target="_blank" rel="noopener" data-t="W_CHIEDILO">Ask for it in the article comments</a></p>
+<section><h2 data-t="W_CAMPIONATO"></h2>
+<p style="margin:0 0 8px;font-weight:600" id="lega"></p>
+<p class="sub" style="margin:0"><span data-t="W_RICHIESTA"></span>
+<a id="richiesta" target="_blank" rel="noopener" data-t="W_CHIEDILO"></a></p>
 </section>
 
-<section><h2 data-t="W_SCHERMO">Screen and audio</h2>
-<div class="riga"><span data-t="W_VOLUME">Volume</span><span class="val" id="v_volume"></span></div>
+<section><h2 data-t="W_SCHERMO"></h2>
+<div class="riga"><span data-t="W_VOLUME"></span><span class="val" id="v_volume"></span></div>
 <input type="range" id="volume" min="0" max="100" step="1">
-<div class="riga"><span data-t="W_LUCE">Brightness</span><span class="val" id="v_luce"></span></div>
+<div class="riga"><span data-t="W_LUCE"></span><span class="val" id="v_luce"></span></div>
 <input type="range" id="luce" min="5" max="100" step="1">
-<div class="riga"><span data-t="W_STANDBY">Screen standby</span>
-<select id="standby"><option value="0" data-t="W_MAI">never</option><option value="1">1 min</option><option value="2">2 min</option>
+<div class="riga"><span data-t="W_STANDBY"></span>
+<select id="standby"><option value="0" data-t="W_MAI"></option><option value="1">1 min</option><option value="2">2 min</option>
 <option value="5">5 min</option><option value="10">10 min</option><option value="30">30 min</option></select></div>
 </section>
 
-<section><h2 data-t="W_AVVISI">Alerts</h2>
-<div class="riga"><span data-t="W_AVV_SUONI">Alert sounds</span><label class="sw"><input type="checkbox" id="suoni"><span></span></label></div>
-<div class="riga"><span data-t="W_AVV_CALCIO">Football alerts (goals, whistles)</span><label class="sw"><input type="checkbox" id="avvCalcio"><span></span></label></div>
-<div class="riga"><span data-t="W_AVV_ROSSI">Red card alerts</span><label class="sw"><input type="checkbox" id="avvRossi"><span></span></label></div>
-<div class="riga"><span data-t="W_AVV_F1">Formula 1 alerts</span><label class="sw"><input type="checkbox" id="avvF1"><span></span></label></div>
+<section><h2 data-t="W_AVVISI"></h2>
+<div class="riga"><span data-t="W_AVV_SUONI"></span><label class="sw"><input type="checkbox" id="suoni"><span></span></label></div>
+<div class="riga"><span data-t="W_AVV_CALCIO"></span><label class="sw"><input type="checkbox" id="avvCalcio"><span></span></label></div>
+<div class="riga"><span data-t="W_AVV_ROSSI"></span><label class="sw"><input type="checkbox" id="avvRossi"><span></span></label></div>
+<div class="riga"><span data-t="W_AVV_F1"></span><label class="sw"><input type="checkbox" id="avvF1"><span></span></label></div>
 </section>
 
-<section><h2 data-t="W_COMP">Competitions shown</h2><div class="grid" id="comp"></div></section>
+<section><h2 data-t="W_COMP"></h2><div class="grid" id="comp"></div></section>
 
-<section><h2 data-t="W_PROVA">Sound test</h2><div class="btns">
-<button data-s="gol" data-t="W_S_GOL">Goal</button><button data-s="rosso" data-t="W_S_ROSSO">Red card</button><button data-s="inizio" data-t="W_S_INIZIO">Kick-off whistle</button>
-<button data-s="intervallo" data-t="W_S_INT">Half time</button><button data-s="fine" data-t="W_S_FINE">Full time</button>
-<button data-s="partenza" data-t="W_S_PART">F1 start</button><button data-s="passaggio" data-t="W_S_PASS">F1 pass-by</button><button data-s="tutti" data-t="W_S_TUTTI">All</button>
+<section><h2 data-t="W_PROVA"></h2><div class="btns">
+<button data-s="gol" data-t="W_S_GOL"></button><button data-s="rosso" data-t="W_S_ROSSO"></button><button data-s="inizio" data-t="W_S_INIZIO"></button>
+<button data-s="intervallo" data-t="W_S_INT"></button><button data-s="fine" data-t="W_S_FINE"></button>
+<button data-s="partenza" data-t="W_S_PART"></button><button data-s="passaggio" data-t="W_S_PASS"></button><button data-s="tutti" data-t="W_S_TUTTI"></button>
 </div></section>
 
-<section><h2 data-t="W_STATO">Status</h2><dl id="info"></dl>
-<div class="btns" style="margin-top:12px"><button id="riavvia" data-t="W_RIAVVIA">Reboot the board</button></div></section>
+<section id="wifi"><h2 data-t="W_W_TIT"></h2>
+<p class="sub" id="w_ora"></p>
+<div class="riga"><span data-t="W_W_RETE"></span><select id="w_lista" style="min-width:0;flex:1;max-width:340px"></select></div>
+<div class="riga" id="w_altra" hidden><span data-t="W_W_NOME"></span><input type="text" id="w_ssid" maxlength="32" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
+<div class="riga"><span data-t="W_W_PASS"></span><input type="password" id="w_pass" maxlength="64" autocomplete="off"></div>
+<div class="riga"><span data-t="W_W_VEDI"></span><label class="sw"><input type="checkbox" id="w_vedi"><span></span></label></div>
+<div class="btns" style="margin-top:8px"><button id="w_vai" data-t="W_W_VAI"></button><button id="w_cerca"></button></div>
+<p id="w_esito" role="status" style="margin:12px 0 0;font-weight:600"></p></section>
+
+<section><h2 data-t="W_STATO"></h2><dl id="info"></dl>
+<div class="btns" style="margin-top:12px"><button id="riavvia" data-t="W_RIAVVIA"></button></div></section>
 </main><div id="msg"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -109,12 +122,9 @@ $("standby").onchange=e=>invia({standby:e.target.value},1);
 for(const k of ["suoni","avvCalcio","avvRossi","avvF1"])$(k).onchange=e=>invia({[k]:e.target.checked?1:0},1);
 document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>fetch("/api/prova",{method:"POST",body:new URLSearchParams({s:b.dataset.s})}).then(()=>msg(tx("W_INVIATO"))));
 $("riavvia").onclick=()=>{if(confirm(tx("W_RIAVVIA_D")))fetch("/api/riavvia",{method:"POST"}).then(()=>msg(tx("W_RIAVVIO")))};
-function opzioni(id,v,scelta){const s=$(id);s.innerHTML="";v.forEach(([k,n])=>s.add(new Option(n,k,false,k==scelta)))}
 function testi(){return fetch("/api/testi").then(r=>r.json()).then(j=>{TX=j.testi;COMP=j.comp;document.documentElement.lang=j.codice;
  document.querySelectorAll("[data-t]").forEach(e=>{if(TX[e.dataset.t])e.textContent=TX[e.dataset.t]});
- opzioni("paese",j.paesi,j.paese);opzioni("lingua",[[255,tx("W_AUTO")],...j.lingue],j.lingua);$("richiesta").href=j.richieste})}
-$("applica").onclick=()=>invia({paese:$("paese").value,lingua:$("lingua").value},1)
- .then(()=>fetch("/api/riavvia",{method:"POST"})).then(()=>{msg(tx("W_RIAVVIO"));setTimeout(()=>location.reload(),20000)});
+ $("lega").textContent=j.lega;$("richiesta").href=j.richieste})}
 function disegnaComp(){const g=$("comp");g.innerHTML="";COMP.forEach((n,i)=>{const l=document.createElement("label");
  const c=document.createElement("input");c.type="checkbox";c.checked=!!(comp&(1<<i));
  c.onchange=()=>{let nv=c.checked?comp|(1<<i):comp&~(1<<i);if(!nv){c.checked=true;msg(tx("W_ALMENO"));return}comp=nv;invia({comp:comp},1)};
@@ -123,7 +133,29 @@ function stato(primo){fetch("/api/stato").then(r=>r.json()).then(j=>{
  if(primo){$("volume").value=j.volume;$("v_volume").textContent=j.volume;$("luce").value=j.luce;$("v_luce").textContent=j.luce+"%";
   $("standby").value=j.standby;for(const k of ["suoni","avvCalcio","avvRossi","avvF1"])$(k).checked=j[k];comp=j.comp;disegnaComp()}
  const i=j.info;$("info").innerHTML=Object.entries(i).map(([k,v])=>"<dt>"+k+"</dt><dd>"+v+"</dd>").join("")})}
-testi().finally(()=>stato(true));setInterval(()=>stato(false),5000);
+let wLista=null,wAltra=false,wUso=0;
+for(const e of ["input","pointerdown"])$("wifi").addEventListener(e,()=>wUso=Date.now());
+const wPost=(u,o)=>fetch(u,{method:"POST",headers:{"X-Sport-P4":"1"},body:new URLSearchParams(o)});
+function wScelta(){$("w_altra").hidden=$("w_lista").value!=="1"}
+function wifi(){return fetch(Date.now()-wUso<60000?"/api/wifi?uso=1":"/api/wifi").then(r=>r.json()).then(j=>{
+ $("w_ora").textContent=j.ap?(j.ssid?tx("W_W_MUTA").replace("%",()=>j.ssid):tx("W_W_SCEGLI"))
+  :tx("W_W_USO").replace("%",()=>j.ssid);
+ if(j.ap&&!wAltra){wAltra=true;document.querySelector("main").insertBefore($("wifi"),document.querySelector("section"))}
+ $("w_esito").textContent=j.esito;$("w_vai").disabled=j.prova;$("w_cerca").disabled=j.scansione||j.prova;
+ $("w_cerca").textContent=tx(j.scansione?"W_W_CERCO":"W_W_CERCA");
+ const k=JSON.stringify(j.reti.map(r=>r.ssid));
+ if(k!==wLista){wLista=k;const s=$("w_lista"),o=s.selectedOptions[0],prima=o&&s.value!=="1"?o.dataset.ssid:null,altra=s.value==="1"&&s.options.length>1;s.textContent="";
+  for(const r of j.reti){const e=new Option(r.ssid+"  ("+r.rssi+" dBm"+(r.protetta?"":", "+tx("W_W_APERTA"))+")","0");e.dataset.ssid=r.ssid;if(r.ssid===prima)e.selected=true;s.add(e)}
+  s.add(new Option(tx("W_W_ALTRA"),"1",false,altra));wScelta()}
+ }).catch(()=>{})}
+$("w_lista").onchange=wScelta;
+$("w_vedi").onchange=e=>$("w_pass").type=e.target.checked?"text":"password";
+$("w_cerca").onclick=()=>wPost("/api/wifi/scan",{}).then(wifi);
+$("w_vai").onclick=()=>{const s=$("w_lista"),n=s.value==="1"?$("w_ssid").value:s.selectedOptions[0].dataset.ssid;
+ $("w_vai").disabled=true;
+ wPost("/api/wifi",{ssid:n,pass:$("w_pass").value}).then(async r=>{if(r.ok){$("w_pass").value="";$("w_esito").textContent=tx("W_W_COLLEGO")}
+  else{$("w_vai").disabled=false;$("w_esito").textContent=await r.text()}}).catch(()=>{$("w_vai").disabled=false;msg(tx("W_ERRORE"))})};
+testi().finally(()=>{stato(true);setInterval(()=>stato(false),5000);wifi();setInterval(wifi,2000)});
 </script></body></html>)HTML";
 
 static bool argBool(const char *k, bool attuale)
@@ -137,22 +169,11 @@ static bool argBool(const char *k, bool attuale)
 static void inviaTesti()
 {
     String o;
-    o.reserve(6144);
-    char b[192];
-    snprintf(b, sizeof(b), "{\"codice\":\"%s\",\"paese\":\"%s\",\"lingua\":%u,\"richieste\":\"%s\",",
-             codiceLingua(lingua()), imp().paese, imp().lingua, lingua() == L_IT ? RICHIESTE_URL_IT : RICHIESTE_URL_EN);
+    o.reserve(8192);
+    char b[256];
+    snprintf(b, sizeof(b), "{\"codice\":\"%s\",\"lega\":\"%s - %s\",\"richieste\":\"%s\",\"comp\":[",
+             CODICE_LINGUA, PAESE_NOME, LEGA_NOME, RICHIESTE_URL);
     o += b;
-    o += "\"paesi\":[";
-    for (uint8_t i = 0; i < N_PAESI; ++i) {
-        snprintf(b, sizeof(b), "%s[\"%s\",\"%s - %s\"]", i ? "," : "", PAESI[i].codice, PAESI[i].nome, PAESI[i].campionato);
-        o += b;
-    }
-    o += "],\"lingue\":[";
-    for (uint8_t i = 0; i < N_LINGUE; ++i) {
-        snprintf(b, sizeof(b), "%s[%u,\"%s\"]", i ? "," : "", i, nomeLingua((Lingua)i));
-        o += b;
-    }
-    o += "],\"comp\":[";
     for (uint8_t c = 0; c < CALCIO_COMP_COUNT; ++c) {
         snprintf(b, sizeof(b), "%s\"%s\"", c ? "," : "", compNome(c));
         o += b;
@@ -191,7 +212,7 @@ static void inviaStato()
              "\"%s\":\"%u KB\",\"%s\":\"%u KB\",\"%s\":\"%u\",\"F1\":\"%s\"}}",
              I.volume, I.luminosita, I.standbyMin, I.suoni ? "true" : "false", I.avvisiCalcio ? "true" : "false",
              I.avvisiRossi ? "true" : "false", I.avvisiF1 ? "true" : "false", I.compAttive,
-             trad(TX_W_I_IND), WiFi.localIP().toString().c_str(),
+             trad(TX_W_I_IND), (wifiApAperto() ? WiFi.softAPIP() : WiFi.localIP()).toString().c_str(),
              trad(TX_W_I_ACCESO), (unsigned long)(s / 3600), (unsigned long)((s / 60) % 60),
              trad(TX_W_I_SCHERMO), boardIsScreenOn() ? trad(TX_W_I_ON) : "standby",
              trad(TX_W_I_RAM), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
@@ -224,16 +245,6 @@ static void imposta()
         const uint8_t c = (uint8_t)(s_server.arg("comp").toInt() & 0x3F);
         if (c != 0) I.compAttive = c;
     }
-    /* country and language: they need a restart, asked by the page */
-    if (s_server.hasArg("paese")) {
-        const int p = trovaPaese(s_server.arg("paese").c_str());
-        if (p < 0) { s_server.send(400, "text/plain", "country"); return; }
-        snprintf(I.paese, sizeof(I.paese), "%s", PAESI[p].codice);
-    }
-    if (s_server.hasArg("lingua")) {
-        const long l = s_server.arg("lingua").toInt();
-        I.lingua = l >= 0 && l < N_LINGUE ? (uint8_t)l : LINGUA_AUTO;
-    }
     if (s_server.arg("salva") == "1") {
         impostazioniSalva();
         Serial.println("[WEB] settings saved");
@@ -255,13 +266,61 @@ static void prova()
     s_server.send(200, "text/plain", "ok");
 }
 
+/* ---- WiFi ---------------------------------------------------------------- */
+static void inviaWifi()
+{
+    /* uso=1: someone has touched the WiFi section in the last minute. An open
+     * page alone is not enough, or a forgotten one would stop the board from
+     * going back to the saved network. */
+    if (s_server.hasArg("uso")) wifiPaginaInUso();
+    static WifiStato w;                  /* only the web task uses it */
+    wifiLeggiStato(w);
+    JsonDocument d;
+    d["ap"]        = w.ap;
+    d["prova"]     = w.prova;
+    d["scansione"] = w.scansione;
+    d["ssid"]      = (const char *)w.ssid;
+    d["esito"]     = (const char *)w.esito;
+    JsonArray reti = d["reti"].to<JsonArray>();
+    for (uint8_t i = 0; i < w.nReti; ++i) {
+        JsonObject r = reti.add<JsonObject>();
+        r["ssid"]     = (const char *)w.reti[i].ssid;
+        r["rssi"]     = w.reti[i].rssi;
+        r["protetta"] = w.reti[i].protetta;
+    }
+    String out;
+    serializeJson(d, out);
+    s_server.sendHeader("Cache-Control", "no-store");
+    s_server.send(200, "application/json", out);
+}
+
+/* The header can only be sent by this page: another site open in the same
+ * browser cannot change the network. */
+static bool richiestaNostra()
+{
+    if (s_server.hasHeader("X-Sport-P4") && s_server.header("X-Sport-P4") == "1") return true;
+    s_server.send(403, "text/plain", "forbidden");
+    return false;
+}
+
+static void impostaWifi()
+{
+    if (!richiestaNostra()) return;
+    const char *errore = wifiChiediProva(s_server.arg("ssid"), s_server.arg("pass"));
+    if (errore != nullptr) s_server.send(400, "text/plain; charset=utf-8", errore);
+    else                   s_server.send(202, "text/plain", "ok");
+}
+
 static void webTask(void *arg)
 {
     (void)arg;
-    /* wait for the Wi-Fi */
-    while (WiFi.status() != WL_CONNECTED) vTaskDelay(pdMS_TO_TICKS(1000));
+    /* wait for the Wi-Fi, or for the setup access point */
+    while (WiFi.status() != WL_CONNECTED && !wifiApAperto()) vTaskDelay(pdMS_TO_TICKS(1000));
 
-    s_server.on("/", HTTP_GET, []() { s_server.send_P(200, "text/html; charset=utf-8", PAGINA); });
+    s_server.on("/", HTTP_GET, []() {
+        if (wifiApAperto()) wifiPaginaInUso();
+        s_server.send_P(200, "text/html; charset=utf-8", PAGINA);
+    });
     s_server.on("/api/testi", HTTP_GET, inviaTesti);
     s_server.on("/api/stato", HTTP_GET, inviaStato);
     s_server.on("/api/imposta", HTTP_POST, imposta);
@@ -271,13 +330,33 @@ static void webTask(void *arg)
         delay(500);
         ESP.restart();
     });
-    s_server.onNotFound([]() { s_server.send(404, "text/plain", "not found"); });
+    s_server.on("/api/wifi", HTTP_GET, inviaWifi);
+    s_server.on("/api/wifi", HTTP_POST, impostaWifi);
+    s_server.on("/api/wifi/scan", HTTP_POST, []() {
+        if (!richiestaNostra()) return;
+        wifiChiediScansione();
+        s_server.send(202, "text/plain", "ok");
+    });
+    s_server.onNotFound([]() {
+        if (wifiApAperto()) {            /* the phone checks for the Internet: show it the page */
+            s_server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+            s_server.send(302, "text/plain", "");
+            return;
+        }
+        s_server.send(404, "text/plain", "not found");
+    });
+    static const char *INTESTAZIONI[] = { "X-Sport-P4" };
+    s_server.collectHeaders(INTESTAZIONI, 1);
     s_server.begin();
-    if (MDNS.begin("sport-p4")) MDNS.addService("http", "tcp", 80);
-    Serial.printf("[WEB] configuration on http://%s/  (http://sport-p4.local/)\n", WiFi.localIP().toString().c_str());
+    bool mdns = false;
 
     while (true) {
         s_server.handleClient();
+        if (!mdns && WiFi.status() == WL_CONNECTED) {
+            mdns = true;
+            if (MDNS.begin("sport-p4")) MDNS.addService("http", "tcp", 80);
+            Serial.printf("[WEB] configuration on http://%s/  (http://sport-p4.local/)\n", WiFi.localIP().toString().c_str());
+        }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
 }

@@ -17,7 +17,7 @@
 #include "AppConfig.h"
 #include "Clients.h"
 #include "DataModel.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "esp_heap_caps.h"
 
 static const char BASE[] = "https://api.jolpi.ca/ergast/f1/";

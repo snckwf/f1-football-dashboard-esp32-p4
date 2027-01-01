@@ -61,6 +61,9 @@
 #define LV_USE_TABLE 1
 #define LV_USE_FLEX 1
 #define LV_USE_GRID 1
+/* WiFi setup screen: QR code to join the access point */
+#define LV_USE_CANVAS 1
+#define LV_USE_QRCODE 1
 
 #define LV_USE_PERF_MONITOR 0
 #define LV_USE_MEM_MONITOR 0

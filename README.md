@@ -8,48 +8,54 @@ A 7-inch touch screen for your desk with **live Formula 1** timing, standings an
 
 Parts list, costs, 3D printed parts, assembly guide and settings are all there, in one complete download.
 
-## 💻 Source code
+## 🌍 Download the sketch of your country
 
-The Arduino sketch is in [`sport_p4`](sport_p4): open `sport_p4/sport_p4.ino`. Every change is compiled by [GitHub Actions](.github/workflows/build.yml), which also lists the exact core, library versions and board options.
+One complete Arduino sketch for each country, already set with its **league**, **language** and **time zone**. Download yours, unzip it and open the `.ino` file.
 
-[![Build sketch](https://github.com/snckwf/f1-football-dashboard-esp32-p4/actions/workflows/build.yml/badge.svg)](https://github.com/snckwf/f1-football-dashboard-esp32-p4/actions/workflows/build.yml)
+| Country | League | Language | Download |
+|---|---|---|---|
+| 🇮🇹 Italy | Serie A | Italian | [sport_p4_italy.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_italy.zip) |
+| 🏴󠁧󠁢󠁥󠁮󠁧󠁿 England | Premier League | English | [sport_p4_england.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_england.zip) |
+| 🇪🇸 Spain | LaLiga | Spanish | [sport_p4_spain.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_spain.zip) |
+| 🇩🇪 Germany | Bundesliga | German | [sport_p4_germany.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_germany.zip) |
+| 🇫🇷 France | Ligue 1 | French | [sport_p4_france.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_france.zip) |
+| 🇵🇹 Portugal | Primeira Liga | Portuguese | [sport_p4_portugal.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_portugal.zip) |
+| 🇳🇱 Netherlands | Eredivisie | Dutch | [sport_p4_netherlands.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_netherlands.zip) |
+| 🇧🇪 Belgium | Pro League | Dutch | [sport_p4_belgium.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_belgium.zip) |
+| 🇹🇷 Turkey | Süper Lig | Turkish | [sport_p4_turkey.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_turkey.zip) |
+| 🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland | Premiership | English | [sport_p4_scotland.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_scotland.zip) |
+| 🇦🇹 Austria | Bundesliga | German | [sport_p4_austria.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_austria.zip) |
+| 🇬🇷 Greece | Super League | Greek | [sport_p4_greece.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/downloads/sport_p4_greece.zip) |
 
-## 🌍 Choose your country
-
-One sketch for everybody: the country sets the **league**, the **language** and the **time zone**. Choose it on the web page `http://sport-p4.local` (League and language), or set the first-start value in `AppConfig.h`:
-
-```cpp
-#define PAESE_PREDEFINITO "IT"
-```
-
-| Code | League | Language |
-|---|---|---|
-| `IT` | Serie A (Italy) | Italian |
-| `EN` | Premier League (England) | English |
-| `ES` | LaLiga (Spain) | Spanish |
-| `DE` | Bundesliga (Germany) | German |
-| `FR` | Ligue 1 (France) | French |
-| `PT` | Primeira Liga (Portugal) | Portuguese |
-| `NL` | Eredivisie (Netherlands) | Dutch |
-| `BE` | Pro League (Belgium) | Dutch |
-| `TR` | Süper Lig (Turkey) | Turkish |
-| `SC` | Premiership (Scotland) | English |
-| `AT` | Bundesliga (Austria) | German |
-| `GR` | Super League (Greece) | Greek |
-
-The language can also be chosen on its own, for example French with the Belgian league. Nations League, Champions League, Europa League, Euros and World Cup are in every version.
-
-`python3 tools/make_country_zips.py` makes one ready copy of the sketch for each country.
+Formula 1, World Cup, Euros, Nations League, Champions League and Europa League are in every sketch, in the language of the country.
 
 **Your league is not here?** Ask for it in the [comments of the article](https://www.emgi.it/en/2026/10/04/formula-1-football-dashboard-esp32-p4/#respond). It can be added when ESPN publishes its matches and standings. The Swiss Super League is out for now because ESPN stopped updating it in September 2025.
 
+## 💻 Source code
+
+[`sport_p4`](sport_p4) is the Italian sketch and the source of all the others: they differ only in `Paese.h`, `Testi.h` and `Nazioni.h`, written by [`tools/make_country_sketches.py`](tools/make_country_sketches.py). Every change is compiled by [GitHub Actions](.github/workflows/build.yml), which also lists the exact core, library versions and board options.
+
+[![Build sketch](https://github.com/snckwf/f1-football-dashboard-esp32-p4/actions/workflows/build.yml/badge.svg)](https://github.com/snckwf/f1-football-dashboard-esp32-p4/actions/workflows/build.yml)
+
+## 📶 WiFi setup
+
+No need to write the network in the code:
+
+1. At the first start the board opens its own protected access point and shows name, password, address and a QR code on the display.
+2. Join it with your phone. If the page does not open by itself, go to the address on the display.
+3. Choose your network (2.4 GHz), type its password and tap **Connect**. The network is saved only if the connection works.
+
+To change network later, open `http://sport-p4.local`. If the saved network does not answer for 5 minutes the access point opens again, but the network stays saved and the board reconnects by itself when the router is back.
+
+`WIFI_SSID` and `WIFI_PASSWORD` in `AppConfig.h` are optional: they are used only when no network has been saved.
+
 ## 📦 Download the electronics
 
-**[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (0.3 MB): the Arduino sketch (Italian version, LVGL 9), the connection diagram and the connection guide (PDF).
+**[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (0.3 MB): the connection diagram and the connection guide (PDF). It also holds the first version of the sketch: for the current one use the table above.
 
 **Hardware:** Waveshare ESP32-P4-WIFI6-Touch-LCD-7B with its speaker, 5 V USB-C power supply (at least 2 A).
 
-⚠️ Use the Espressif esp32 core 3.3.x: the display library does not build with core 4.0. Write your WiFi network in `AppConfig.h` first.
+⚠️ Use the Espressif esp32 core 3.3.x: the display library does not build with core 4.0.
 
 ## License
 

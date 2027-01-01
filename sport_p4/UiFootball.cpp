@@ -7,7 +7,7 @@
  *  stays highlighted in yellow for two minutes.
  * ========================================================================== */
 #include "Ui.h"
-#include "Lingue.h"
+#include "Etichette.h"
 #include "esp_heap_caps.h"
 
 #define LISTA_Y        40
@@ -65,23 +65,17 @@ static void creaClassifica(lv_obj_t *pg)
 
 static lv_color_t coloreZona(const RigaClassifica &r, const Classifica &cl)
 {
-    if (cl.zone) {
-        switch (r.zona) {
-            case 'C': return C_BLUE;             /* Champions League, or the title play-off group */
-            case 'E': return C_ORANGE;           /* Europa League        */
-            case 'K': return C_GREEN;            /* Conference League, or the European group      */
-            case 'R': return C_RED;              /* relegation           */
-            case 'P': return C_YELLOW;           /* relegation play-off  */
-            default:  return C_BORDER;
-        }
+    /* zones given by ESPN; without them, the usual ones of the league if known */
+    char zona = r.zona;
+    if (!cl.zone) zona = r.pos >= 1 && r.pos < sizeof(ZONE_RISERVA) ? ZONE_RISERVA[r.pos - 1] : 0;
+    switch (zona) {
+        case 'C': return C_BLUE;             /* Champions League, or the title play-off group */
+        case 'E': return C_ORANGE;           /* Europa League        */
+        case 'K': return C_GREEN;            /* Conference League, or the European group      */
+        case 'R': return C_RED;              /* relegation           */
+        case 'P': return C_YELLOW;           /* relegation play-off  */
+        default:  return C_BORDER;
     }
-    /* ESPN gave no zones: they are known only for Serie A */
-    if (strcmp(paese().slug, "ita.1") != 0) return C_BORDER;
-    if (r.pos >= 1 && r.pos <= 4) return C_BLUE;
-    if (r.pos == 5)               return C_ORANGE;
-    if (r.pos == 6)               return C_GREEN;
-    if (cl.n >= 18 && r.pos > cl.n - 3) return C_RED;
-    return C_BORDER;
 }
 
 static void aggiornaClassifica(bool forza)
