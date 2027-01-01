@@ -52,11 +52,13 @@ To change network later, open `http://sport-p4.local`. If the saved network does
 
 ## 📦 Download the electronics
 
-**[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (0.3 MB): the connection diagram and the connection guide (PDF). It also holds the first version of the sketch: for the current one use the table above.
+**[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (0.5 MB): the connection diagram, the connection guide (PDF) and the English sketch. For the other countries use the table above.
 
 **Hardware:** Waveshare ESP32-P4-WIFI6-Touch-LCD-7B with its speaker, 5 V USB-C power supply (at least 2 A).
 
 ⚠️ Use the Espressif esp32 core 3.3.x: the display library does not build with core 4.0.
+
+ℹ️ This version compiles with core 3.3.12 but has not been tested on the board yet.
 
 ## License
 
