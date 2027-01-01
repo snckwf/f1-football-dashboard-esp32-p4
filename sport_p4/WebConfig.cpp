@@ -6,10 +6,14 @@
  *    POST /api/imposta  key=value&...  (salva=1 to write to NVS)
  *    POST /api/prova    s=gol|rosso|inizio|intervallo|fine|passaggio|partenza|tutti
  *    POST /api/riavvia  (reboot)
+ *    GET  /api/wifi     WiFi state and networks found (never the password)
+ *    POST /api/wifi     ssid=...&pass=...  tries the network, saves it if it works
+ *    POST /api/wifi/scan
  *
  *  The sliders send the values while you move them (salva=0, immediate effect)
  *  and save them when you release them (salva=1): no continuous NVS writes.
  * ========================================================================== */
+#include <ArduinoJson.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -20,6 +24,7 @@
 #include "DataModel.h"
 #include "Settings.h"
 #include "Notify.h"
+#include "WifiSetup.h"
 #include "esp_heap_caps.h"
 
 static WebServer s_server(80);
@@ -40,7 +45,7 @@ section{background:var(--card);border:1px solid var(--bor);border-radius:12px;pa
 .riga:first-of-type{border-top:0}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .val{min-width:48px;text-align:right;font-variant-numeric:tabular-nums;color:var(--acc);font-weight:600}
-select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bor);background:var(--card);color:var(--ink)}
+select,input[type=text],input[type=password]{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bor);background:var(--card);color:var(--ink)}
 .sw{position:relative;width:46px;height:26px;flex:none}.sw input{opacity:0;width:0;height:0}
 .sw span{position:absolute;inset:0;background:var(--bor);border-radius:26px;transition:.2s;cursor:pointer}
 .sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
@@ -51,6 +56,7 @@ select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bor
 button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--bor);background:var(--card);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--acc)}.btns{display:flex;flex-wrap:wrap;gap:8px}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{color:var(--mut)}dd{margin:0}
+[hidden]{display:none!important}#wifi input[type=text],#wifi input[type=password]{flex:1;min-width:0;max-width:340px}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:.3s}
 </style></head><body><main>
 <h1>Sport P4</h1><p class="sub">Formula 1 and football on the ESP32-P4 display &mdash; settings</p>
@@ -80,6 +86,15 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{c
 <button data-s="partenza">F1 start</button><button data-s="passaggio">F1 pass-by</button><button data-s="tutti">All</button>
 </div></section>
 
+<section id="wifi"><h2>WiFi network</h2>
+<p class="sub" id="w_ora"></p>
+<div class="riga"><span>Network</span><select id="w_lista" style="min-width:0;flex:1;max-width:340px"></select></div>
+<div class="riga" id="w_altra" hidden><span>Name</span><input type="text" id="w_ssid" maxlength="32" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
+<div class="riga"><span>Password</span><input type="password" id="w_pass" maxlength="64" autocomplete="off"></div>
+<div class="riga"><span>Show the password</span><label class="sw"><input type="checkbox" id="w_vedi"><span></span></label></div>
+<div class="btns" style="margin-top:8px"><button id="w_vai">Connect</button><button id="w_cerca">Search networks</button></div>
+<p id="w_esito" role="status" style="margin:12px 0 0;font-weight:600"></p></section>
+
 <section><h2>Status</h2><dl id="info"></dl>
 <div class="btns" style="margin-top:12px"><button id="riavvia">Reboot the board</button></div></section>
 </main><div id="msg"></div>
@@ -106,6 +121,29 @@ function stato(primo){fetch("/api/stato").then(r=>r.json()).then(j=>{
  if(primo){$("volume").value=j.volume;$("v_volume").textContent=j.volume;$("luce").value=j.luce;$("v_luce").textContent=j.luce+"%";
   $("standby").value=j.standby;for(const k of ["suoni","avvCalcio","avvRossi","avvF1"])$(k).checked=j[k];comp=j.comp;disegnaComp()}
  const i=j.info;$("info").innerHTML=Object.entries(i).map(([k,v])=>"<dt>"+k+"</dt><dd>"+v+"</dd>").join("")})}
+let wLista=null,wAltra=false,wUso=0;
+for(const e of ["input","pointerdown"])$("wifi").addEventListener(e,()=>wUso=Date.now());
+const wPost=(u,o)=>fetch(u,{method:"POST",headers:{"X-Sport-P4":"1"},body:new URLSearchParams(o)});
+function wScelta(){$("w_altra").hidden=$("w_lista").value!=="1"}
+function wifi(){return fetch(Date.now()-wUso<60000?"/api/wifi?uso=1":"/api/wifi").then(r=>r.json()).then(j=>{
+ $("w_ora").textContent=j.ap?(j.ssid?j.ssid+" is not answering. It stays saved: choose another network only if you want to change it.":"Choose your home network.")
+  :"In use: "+j.ssid+". If the new network does not work the board goes back to this one.";
+ if(j.ap&&!wAltra){wAltra=true;document.querySelector("main").insertBefore($("wifi"),document.querySelector("section"))}
+ $("w_esito").textContent=j.esito;$("w_vai").disabled=j.prova;$("w_cerca").disabled=j.scansione||j.prova;
+ $("w_cerca").textContent=j.scansione?"Searching...":"Search networks";
+ const k=JSON.stringify(j.reti.map(r=>r.ssid));
+ if(k!==wLista){wLista=k;const s=$("w_lista"),o=s.selectedOptions[0],prima=o&&s.value!=="1"?o.dataset.ssid:null,altra=s.value==="1"&&s.options.length>1;s.textContent="";
+  for(const r of j.reti){const e=new Option(r.ssid+"  ("+r.rssi+" dBm"+(r.protetta?"":", open")+")","0");e.dataset.ssid=r.ssid;if(r.ssid===prima)e.selected=true;s.add(e)}
+  s.add(new Option("Other network (type the name)","1",false,altra));wScelta()}
+ }).catch(()=>{})}
+$("w_lista").onchange=wScelta;
+$("w_vedi").onchange=e=>$("w_pass").type=e.target.checked?"text":"password";
+$("w_cerca").onclick=()=>wPost("/api/wifi/scan",{}).then(wifi);
+$("w_vai").onclick=()=>{const s=$("w_lista"),n=s.value==="1"?$("w_ssid").value:s.selectedOptions[0].dataset.ssid;
+ $("w_vai").disabled=true;
+ wPost("/api/wifi",{ssid:n,pass:$("w_pass").value}).then(async r=>{if(r.ok){$("w_pass").value="";$("w_esito").textContent="Connecting... The result is also on the display."}
+  else{$("w_vai").disabled=false;$("w_esito").textContent=await r.text()}}).catch(()=>{$("w_vai").disabled=false;msg("Error")})};
+wifi();setInterval(wifi,2000);
 stato(true);setInterval(()=>stato(false),5000);
 </script></body></html>)HTML";
 
@@ -136,7 +174,7 @@ static void inviaStato()
              "\"Free internal RAM\":\"%u KB\",\"Free PSRAM\":\"%u KB\",\"Matches in progress\":\"%u\",\"F1\":\"%s\"}}",
              I.volume, I.luminosita, I.standbyMin, I.suoni ? "true" : "false", I.avvisiCalcio ? "true" : "false",
              I.avvisiRossi ? "true" : "false", I.avvisiF1 ? "true" : "false", I.compAttive,
-             WiFi.localIP().toString().c_str(), (unsigned long)(s / 3600), (unsigned long)((s / 60) % 60),
+             (wifiApAperto() ? WiFi.softAPIP() : WiFi.localIP()).toString().c_str(), (unsigned long)(s / 3600), (unsigned long)((s / 60) % 60),
              boardIsScreenOn() ? "on" : "standby",
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), live, f1);
@@ -188,13 +226,61 @@ static void prova()
     s_server.send(200, "text/plain", "ok");
 }
 
+/* ---- WiFi ---------------------------------------------------------------- */
+static void inviaWifi()
+{
+    /* uso=1: someone has touched the WiFi section in the last minute. An open
+     * page alone is not enough, or a forgotten one would stop the board from
+     * going back to the saved network. */
+    if (s_server.hasArg("uso")) wifiPaginaInUso();
+    static WifiStato w;                  /* only the web task uses it */
+    wifiLeggiStato(w);
+    JsonDocument d;
+    d["ap"]        = w.ap;
+    d["prova"]     = w.prova;
+    d["scansione"] = w.scansione;
+    d["ssid"]      = (const char *)w.ssid;
+    d["esito"]     = (const char *)w.esito;
+    JsonArray reti = d["reti"].to<JsonArray>();
+    for (uint8_t i = 0; i < w.nReti; ++i) {
+        JsonObject r = reti.add<JsonObject>();
+        r["ssid"]     = (const char *)w.reti[i].ssid;
+        r["rssi"]     = w.reti[i].rssi;
+        r["protetta"] = w.reti[i].protetta;
+    }
+    String out;
+    serializeJson(d, out);
+    s_server.sendHeader("Cache-Control", "no-store");
+    s_server.send(200, "application/json", out);
+}
+
+/* The header can only be sent by this page: another site open in the same
+ * browser cannot change the network. */
+static bool richiestaNostra()
+{
+    if (s_server.hasHeader("X-Sport-P4") && s_server.header("X-Sport-P4") == "1") return true;
+    s_server.send(403, "text/plain", "forbidden");
+    return false;
+}
+
+static void impostaWifi()
+{
+    if (!richiestaNostra()) return;
+    const char *errore = wifiChiediProva(s_server.arg("ssid"), s_server.arg("pass"));
+    if (errore != nullptr) s_server.send(400, "text/plain", errore);
+    else                   s_server.send(202, "text/plain", "ok");
+}
+
 static void webTask(void *arg)
 {
     (void)arg;
-    /* wait for the Wi-Fi */
-    while (WiFi.status() != WL_CONNECTED) vTaskDelay(pdMS_TO_TICKS(1000));
+    /* wait for the Wi-Fi, or for the setup access point */
+    while (WiFi.status() != WL_CONNECTED && !wifiApAperto()) vTaskDelay(pdMS_TO_TICKS(1000));
 
-    s_server.on("/", HTTP_GET, []() { s_server.send_P(200, "text/html; charset=utf-8", PAGINA); });
+    s_server.on("/", HTTP_GET, []() {
+        if (wifiApAperto()) wifiPaginaInUso();
+        s_server.send_P(200, "text/html; charset=utf-8", PAGINA);
+    });
     s_server.on("/api/stato", HTTP_GET, inviaStato);
     s_server.on("/api/imposta", HTTP_POST, imposta);
     s_server.on("/api/prova", HTTP_POST, prova);
@@ -203,13 +289,33 @@ static void webTask(void *arg)
         delay(500);
         ESP.restart();
     });
-    s_server.onNotFound([]() { s_server.send(404, "text/plain", "not found"); });
+    s_server.on("/api/wifi", HTTP_GET, inviaWifi);
+    s_server.on("/api/wifi", HTTP_POST, impostaWifi);
+    s_server.on("/api/wifi/scan", HTTP_POST, []() {
+        if (!richiestaNostra()) return;
+        wifiChiediScansione();
+        s_server.send(202, "text/plain", "ok");
+    });
+    s_server.onNotFound([]() {
+        if (wifiApAperto()) {            /* the phone checks for the Internet: show it the page */
+            s_server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+            s_server.send(302, "text/plain", "");
+            return;
+        }
+        s_server.send(404, "text/plain", "not found");
+    });
+    static const char *INTESTAZIONI[] = { "X-Sport-P4" };
+    s_server.collectHeaders(INTESTAZIONI, 1);
     s_server.begin();
-    if (MDNS.begin("sport-p4")) MDNS.addService("http", "tcp", 80);
-    Serial.printf("[WEB] configuration on http://%s/  (http://sport-p4.local/)\n", WiFi.localIP().toString().c_str());
+    bool mdns = false;
 
     while (true) {
         s_server.handleClient();
+        if (!mdns && WiFi.status() == WL_CONNECTED) {
+            mdns = true;
+            if (MDNS.begin("sport-p4")) MDNS.addService("http", "tcp", 80);
+            Serial.printf("[WEB] configuration on http://%s/  (http://sport-p4.local/)\n", WiFi.localIP().toString().c_str());
+        }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
 }

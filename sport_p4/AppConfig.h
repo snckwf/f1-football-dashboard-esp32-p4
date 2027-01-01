@@ -14,9 +14,14 @@ static constexpr uint16_t SCREEN_WIDTH  = 1024;
 static constexpr uint16_t SCREEN_HEIGHT = 600;
 
 /* ---- WiFi ---------------------------------------------------------------- */
-/* Enter your WiFi network here (mind upper/lower case). */
+/* Optional: leave these as they are and set the network from your phone at the
+ * first start. Values written here are used only if no network has been saved
+ * from the web page (mind upper/lower case). */
 static constexpr char WIFI_SSID[]     = "YOUR_NETWORK";
 static constexpr char WIFI_PASSWORD[] = "YOUR_PASSWORD";
+/* Known network missing for this long: the setup access point opens as well.
+ * The network stays saved and the board keeps looking for it. */
+static constexpr uint32_t WIFI_AP_DOPO_MS = 300000;      /* 5 min */
 
 /* Italian time zone with automatic daylight saving change */
 static constexpr char TZ_ITALIA[] = "CET-1CEST,M3.5.0,M10.5.0/3";
