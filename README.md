@@ -10,7 +10,7 @@ Parts list, costs, 3D printed parts, assembly guide and settings are all there, 
 
 ## 🌍 Download the sketch of your country
 
-One complete Arduino sketch for each country, already set with its **league**, **language** and **time zone**. Download yours, unzip it and open the `.ino` file.
+One complete Arduino sketch for each country, already set with its **league**, **language** and **time zone**. Download yours, unzip it and open the `.ino` file. They are also all together in the [electronics zip](#-download-the-electronics).
 
 | Country | League | Language | Download |
 |---|---|---|---|
@@ -52,7 +52,9 @@ To change network later, open `http://sport-p4.local`. If the saved network does
 
 ## 📦 Download the electronics
 
-**[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (0.5 MB): the connection diagram, the connection guide (PDF) and the English sketch. For the other countries use the table above.
+**[f1-football-dashboard-electronics.zip](https://github.com/snckwf/f1-football-dashboard-esp32-p4/raw/main/f1-football-dashboard-electronics.zip)** (4.0 MB): the sketches of all 13 versions, the connection diagram and the connection guide (PDF).
+
+Open `code`, choose the folder of your country and open its `.ino` file: you need only one. The steps to install the core and the libraries, set the board and upload the sketch are in `README.txt` inside the zip.
 
 **Hardware:** Waveshare ESP32-P4-WIFI6-Touch-LCD-7B with its speaker, 5 V USB-C power supply (at least 2 A).
 
